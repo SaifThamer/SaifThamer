@@ -10,11 +10,14 @@ def main() -> int:
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
     from netguard.ui.main_window import MainWindow
-    from netguard.ui.tray import NetGuardTray
+    from netguard.ui.tray import NetGuardTray, app_icon
 
     app = QApplication(sys.argv)
     app.setApplicationName("NetGuard")
+    icon = app_icon()
+    app.setWindowIcon(icon)
     win = MainWindow()
+    win.setWindowIcon(icon)
 
     if QSystemTrayIcon.isSystemTrayAvailable():
         tray = NetGuardTray(win, app)

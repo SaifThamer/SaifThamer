@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import sys
+
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import (
     QAction, QBrush, QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF,
@@ -38,6 +41,25 @@ def shield_icon(active: bool) -> QIcon:
         p.drawLine(38, 23, 38, 43)
     p.end()
     return QIcon(pix)
+
+
+def app_icon() -> QIcon:
+    """The application icon: the bundled PNG if present, else a painted shield.
+
+    Works both from source and from a PyInstaller bundle (sys._MEIPASS).
+    """
+    candidates = []
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        candidates.append(os.path.join(base, "assets", "icon.png"))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    candidates.append(os.path.join(root, "assets", "icon.png"))
+    for path in candidates:
+        if os.path.exists(path):
+            icon = QIcon(path)
+            if not icon.isNull():
+                return icon
+    return shield_icon(True)
 
 
 class NetGuardTray(QSystemTrayIcon):

@@ -3,6 +3,7 @@
 # Linux:    pyinstaller netguard.spec   -> dist/NetGuard
 # macOS:    pyinstaller netguard.spec   -> dist/NetGuard.app (see windowed below)
 
+import os
 import sys
 
 from PyInstaller.utils.hooks import collect_submodules
@@ -11,11 +12,18 @@ from PyInstaller.utils.hooks import collect_submodules
 # needs them listed explicitly.
 hiddenimports = ["dnslib"] + collect_submodules("scapy")
 
+# App icon: .ico on Windows, .png elsewhere; also bundled so the running app
+# can set its window/taskbar icon.
+_ICO = os.path.join("assets", "icon.ico")
+_PNG = os.path.join("assets", "icon.png")
+app_icon = _ICO if sys.platform == "win32" else _PNG
+icon_datas = [(_PNG, "assets")]
+
 a = Analysis(
     ["main.py"],
     pathex=["."],
     binaries=[],
-    datas=[],
+    datas=icon_datas,
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -48,7 +56,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,
+    icon=app_icon,
 )
 
 # macOS only: wrap the exe in a .app bundle.
@@ -56,6 +64,6 @@ if sys.platform == "darwin":
     app = BUNDLE(
         exe,
         name="NetGuard.app",
-        icon=None,
+        icon=_PNG,
         bundle_identifier="com.netguard.app",
     )

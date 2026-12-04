@@ -80,8 +80,11 @@ A Windows `.exe` must be built on Windows. On a Windows PC with Python:
 powershell -ExecutionPolicy Bypass -File scripts\build-exe.ps1
 ```
 
-Output: `dist\NetGuard.exe`. Copy it to any Windows PC and double-click
-(run as Administrator if you use DNS port 53).
+Output: `dist\NetGuard.exe` (with the app's shield icon). Copy it to any
+Windows PC and double-click (run as Administrator if you use DNS port 53).
+
+The icon lives in `assets/icon.ico` / `assets/icon.png` and can be
+regenerated with `python scripts/make_icon.py`.
 
 ### No Windows machine? Let GitHub build it
 
