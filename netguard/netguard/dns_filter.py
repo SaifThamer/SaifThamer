@@ -15,9 +15,10 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Callable, Deque, Optional
 
-from . import blocklists
+from . import blocklists, schedule
 from .storage import Config
 
 
@@ -33,39 +34,85 @@ class QueryLog:
 class FilterEngine:
     """Pure decision logic — no sockets, easy to test."""
 
-    def __init__(self, cfg: Config, resolve_mac: Callable[[str], Optional[str]]):
+    def __init__(
+        self,
+        cfg: Config,
+        resolve_mac: Callable[[str], Optional[str]],
+        now_fn: Callable[[], datetime] = datetime.now,
+    ):
         self.cfg = cfg
         self._resolve_mac = resolve_mac
+        self._now_fn = now_fn
 
-    def _device_mode(self, client_ip: str) -> str:
+    def _active_schedules(self) -> list[schedule.Schedule]:
+        return schedule.active_schedules(self.cfg.schedules, self._now_fn())
+
+    def _scheduled_categories(self, active: list[schedule.Schedule]) -> set[str]:
+        cats: set[str] = set()
+        for s in active:
+            if s.action == schedule.ACTION_BLOCK_CATEGORIES:
+                cats.update(s.categories)
+        return cats
+
+    def _device_mode(self, client_ip: str, active: list[schedule.Schedule]) -> str:
         mac = self._resolve_mac(client_ip)
+        mac = mac.lower() if mac else None
+        # An active device schedule forces a hard block for its target.
+        if mac is not None:
+            for s in active:
+                if (
+                    s.action == schedule.ACTION_BLOCK_DEVICE
+                    and s.target_mac.lower() == mac
+                ):
+                    return "block"
         if mac is None:
             return "filter"
-        rule = self.cfg.device_rules.get(mac.lower())
+        rule = self.cfg.device_rules.get(mac)
         return rule.mode if rule else "filter"
 
-    def _matches_filters(self, qname: str) -> tuple[bool, str]:
+    def _matches_filters(
+        self, qname: str, extra_categories: set[str]
+    ) -> tuple[bool, str]:
         # Custom user blocklist first.
         if self.cfg.custom_blocklist and blocklists.is_blocked_by(
             qname, set(self.cfg.custom_blocklist)
         ):
             return True, "custom"
-        for key, enabled in self.cfg.enabled_categories.items():
-            if not enabled:
-                continue
+        enabled_keys = {
+            k for k, on in self.cfg.enabled_categories.items() if on
+        } | extra_categories
+        for key in enabled_keys:
             entry = blocklists.CATEGORIES.get(key)
             if entry and blocklists.is_blocked_by(qname, entry[1]):
-                return True, key
+                scheduled = key in extra_categories and not (
+                    self.cfg.enabled_categories.get(key)
+                )
+                return True, (f"{key}@schedule" if scheduled else key)
         return False, ""
 
     def decide(self, client_ip: str, qname: str) -> tuple[str, str]:
         """Return ("allow"|"block", reason)."""
-        mode = self._device_mode(client_ip)
+        active = self._active_schedules()
+        mode = self._device_mode(client_ip, active)
         if mode == "block":
-            return "block", "device-blocked"
+            reason = "device-blocked"
+            # Mark schedule-driven blocks distinctly for the activity log.
+            mac = self._resolve_mac(client_ip)
+            if mac and any(
+                s.action == schedule.ACTION_BLOCK_DEVICE
+                and s.target_mac.lower() == mac.lower()
+                for s in active
+            ) and not (
+                self.cfg.device_rules.get(mac.lower())
+                and self.cfg.device_rules[mac.lower()].mode == "block"
+            ):
+                reason = "device-blocked@schedule"
+            return "block", reason
         if mode == "allow":
             return "allow", "device-allowed"
-        blocked, reason = self._matches_filters(qname)
+        blocked, reason = self._matches_filters(
+            qname, self._scheduled_categories(active)
+        )
         return ("block", reason) if blocked else ("allow", "")
 
 

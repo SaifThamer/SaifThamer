@@ -7,6 +7,7 @@ from typing import Optional
 from . import discovery
 from .discovery import Device
 from .dns_filter import DNSFilterServer, FilterEngine
+from .schedule import Schedule
 from .storage import Config, DeviceRule, load_config, save_config
 
 
@@ -59,6 +60,18 @@ class AppState:
     def remove_custom_domain(self, domain: str) -> None:
         if domain in self.cfg.custom_blocklist:
             self.cfg.custom_blocklist.remove(domain)
+
+    # --- schedules ---------------------------------------------------
+    def add_schedule(self, schedule: Schedule) -> None:
+        self.cfg.schedules.append(schedule)
+
+    def remove_schedule(self, index: int) -> None:
+        if 0 <= index < len(self.cfg.schedules):
+            del self.cfg.schedules[index]
+
+    def toggle_schedule(self, index: int, enabled: bool) -> None:
+        if 0 <= index < len(self.cfg.schedules):
+            self.cfg.schedules[index].enabled = enabled
 
     def save(self) -> None:
         save_config(self.cfg)

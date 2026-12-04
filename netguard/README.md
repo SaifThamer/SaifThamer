@@ -18,6 +18,9 @@ completely — all for a network you administer.
   - *Filter* — apply the enabled categories + your custom blocklist
   - *Block* — refuse all DNS lookups (no internet via DNS)
 - **Filtering** — toggle categories and manage a custom blocked-domain list.
+- **Schedules** — time-window blocking: pick days + start/end time to block a
+  specific device or chosen categories only during those hours (e.g. bedtime
+  22:00–07:00, study hours, weekend limits). Overnight windows are supported.
 - **Activity** — live query log showing what was allowed or blocked, and counts.
 - **Setup** — configure and start/stop the DNS server; router guidance.
 
@@ -69,7 +72,9 @@ netguard/
     discovery.py          read-only LAN device discovery
     dns_filter.py         filter engine + UDP DNS server
     blocklists.py         category domain lists
+    schedule.py           time-window schedules (day/time, overnight)
     storage.py            config load/save
-    ui/main_window.py     PySide6 window (Devices/Filtering/Activity/Setup)
+    ui/main_window.py     PySide6 window + schedule dialog
   tests/test_core.py
+  tests/test_schedule.py
 ```
