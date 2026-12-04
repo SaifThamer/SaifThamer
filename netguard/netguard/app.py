@@ -1,0 +1,71 @@
+"""Application state tying discovery, filtering and storage together."""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from . import discovery
+from .discovery import Device
+from .dns_filter import DNSFilterServer, FilterEngine
+from .storage import Config, DeviceRule, load_config, save_config
+
+
+class AppState:
+    def __init__(self, cfg: Optional[Config] = None):
+        self.cfg = cfg or load_config()
+        self.devices: list[Device] = []
+        self._ip_to_mac: dict[str, str] = {}
+        self.engine = FilterEngine(self.cfg, self._resolve_mac)
+        self.server = DNSFilterServer(self.engine)
+
+    # --- discovery ---------------------------------------------------
+    def _resolve_mac(self, ip: str) -> Optional[str]:
+        return self._ip_to_mac.get(ip)
+
+    def refresh_devices(self, active_cidr: Optional[str] = None) -> list[Device]:
+        found = discovery.from_system_table()
+        if active_cidr:
+            try:
+                scanned = discovery.active_scan(active_cidr)
+                by_mac = {d.mac_key: d for d in found}
+                for d in scanned:
+                    by_mac.setdefault(d.mac_key, d)
+                found = list(by_mac.values())
+            except RuntimeError:
+                pass
+        discovery.enrich_hostnames(found)
+        found.sort(key=lambda d: tuple(int(p) for p in d.ip.split(".")))
+        self.devices = found
+        self._ip_to_mac = {d.ip: d.mac_key for d in found}
+        return found
+
+    # --- rules & settings -------------------------------------------
+    def set_device_mode(self, mac: str, mode: str, name: str = "") -> None:
+        mac = mac.lower()
+        rule = self.cfg.device_rules.get(mac) or DeviceRule()
+        rule.mode = mode
+        if name:
+            rule.name = name
+        self.cfg.device_rules[mac] = rule
+
+    def set_category(self, key: str, enabled: bool) -> None:
+        self.cfg.enabled_categories[key] = enabled
+
+    def add_custom_domain(self, domain: str) -> None:
+        domain = domain.strip().lower().rstrip(".")
+        if domain and domain not in self.cfg.custom_blocklist:
+            self.cfg.custom_blocklist.append(domain)
+
+    def remove_custom_domain(self, domain: str) -> None:
+        if domain in self.cfg.custom_blocklist:
+            self.cfg.custom_blocklist.remove(domain)
+
+    def save(self) -> None:
+        save_config(self.cfg)
+
+    # --- server ------------------------------------------------------
+    def start_server(self) -> None:
+        self.server.start()
+
+    def stop_server(self) -> None:
+        self.server.stop()

@@ -1,0 +1,85 @@
+"""Load and save configuration to the user's config directory."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+
+
+def config_dir() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+        os.path.expanduser("~"), ".config"
+    )
+    d = Path(base) / "netguard"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def config_path() -> Path:
+    return config_dir() / "config.json"
+
+
+@dataclass
+class DeviceRule:
+    """A per-device policy, keyed by MAC address elsewhere.
+
+    mode:
+        "allow"   - no filtering for this device
+        "filter"  - apply the globally enabled categories + custom list
+        "block"   - refuse all DNS lookups (device cannot resolve names)
+    """
+
+    name: str = ""
+    mode: str = "filter"
+
+
+@dataclass
+class Config:
+    listen_host: str = "0.0.0.0"
+    listen_port: int = 5353
+    upstream: str = "1.1.1.1"
+    # Category key -> enabled globally
+    enabled_categories: dict[str, bool] = field(default_factory=dict)
+    # Extra base domains the user added, applied in "filter" mode
+    custom_blocklist: list[str] = field(default_factory=list)
+    # MAC (lower-case) -> DeviceRule
+    device_rules: dict[str, DeviceRule] = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        return d
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Config":
+        cfg = cls(
+            listen_host=data.get("listen_host", "0.0.0.0"),
+            listen_port=int(data.get("listen_port", 5353)),
+            upstream=data.get("upstream", "1.1.1.1"),
+            enabled_categories=dict(data.get("enabled_categories", {})),
+            custom_blocklist=list(data.get("custom_blocklist", [])),
+        )
+        for mac, rule in data.get("device_rules", {}).items():
+            cfg.device_rules[mac.lower()] = DeviceRule(
+                name=rule.get("name", ""), mode=rule.get("mode", "filter")
+            )
+        return cfg
+
+
+def load_config(path: Path | None = None) -> Config:
+    path = path or config_path()
+    if not path.exists():
+        return Config()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return Config.from_dict(data)
+    except (json.JSONDecodeError, ValueError, OSError):
+        return Config()
+
+
+def save_config(cfg: Config, path: Path | None = None) -> None:
+    path = path or config_path()
+    path.write_text(
+        json.dumps(cfg.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8"
+    )
