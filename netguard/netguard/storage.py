@@ -42,6 +42,8 @@ class Config:
     listen_host: str = "0.0.0.0"
     listen_port: int = 5353
     upstream: str = "1.1.1.1"
+    # When True all filtering is paused: every query is allowed (forwarded).
+    paused: bool = False
     # Category key -> enabled globally
     enabled_categories: dict[str, bool] = field(default_factory=dict)
     # Extra base domains the user added, applied in "filter" mode
@@ -62,6 +64,7 @@ class Config:
             listen_host=data.get("listen_host", "0.0.0.0"),
             listen_port=int(data.get("listen_port", 5353)),
             upstream=data.get("upstream", "1.1.1.1"),
+            paused=bool(data.get("paused", False)),
             enabled_categories=dict(data.get("enabled_categories", {})),
             custom_blocklist=list(data.get("custom_blocklist", [])),
         )

@@ -55,11 +55,24 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._setup_tab(), "Setup")
         self.setCentralWidget(tabs)
 
+        self.tray = None
+        self._quitting = False
+
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._refresh_activity)
         self._timer.start(2000)
 
         self.refresh_devices()
+
+    def set_tray(self, tray) -> None:
+        self.tray = tray
+
+    def _refresh_tray(self) -> None:
+        if self.tray is not None:
+            self.tray.refresh()
+
+    def allow_quit(self) -> None:
+        self._quitting = True
 
     # ---------------------------------------------------------------- Devices
     def _devices_tab(self) -> QWidget:
@@ -369,11 +382,24 @@ class MainWindow(QMainWindow):
                 "Could not start server",
                 f"{exc}\n\nPort may be in use or require admin rights.",
             )
+        self._refresh_tray()
 
     def _stop_server(self) -> None:
         self.state.stop_server()
+        self._refresh_tray()
 
     def closeEvent(self, event) -> None:  # noqa: N802
+        # With a tray icon, closing the window hides it and keeps running.
+        if self.tray is not None and not self._quitting:
+            event.ignore()
+            self.hide()
+            self.tray.showMessage(
+                "NetGuard",
+                "Still running in the background. Click the tray icon to reopen.",
+                self.tray.icon(),
+                3000,
+            )
+            return
         self.state.stop_server()
         super().closeEvent(event)
 
