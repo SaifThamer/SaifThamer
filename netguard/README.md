@@ -23,6 +23,10 @@ completely — all for a network you administer.
   22:00–07:00, study hours, weekend limits). Overnight windows are supported.
 - **Activity** — live query log showing what was allowed or blocked, and counts.
 - **Setup** — configure and start/stop the DNS server; router guidance.
+- **System tray** — a shield icon (green = protecting, grey = paused) with a
+  menu to open the window, pause/resume all filtering instantly, start/stop the
+  DNS server, or quit. Closing the window hides it to the tray; the server keeps
+  running. Pausing is saved to config, so the background service honours it too.
 
 ## Install & run
 
@@ -116,6 +120,7 @@ netguard/
     schedule.py           time-window schedules (day/time, overnight)
     storage.py            config load/save
     ui/main_window.py     PySide6 window + schedule dialog
+    ui/tray.py            system-tray icon and quick controls
   packaging/              systemd unit + launchd plist templates
   scripts/                install/uninstall service (Linux/macOS/Windows)
   tests/                  core, schedule and daemon tests

@@ -73,6 +73,9 @@ class AppState:
         if 0 <= index < len(self.cfg.schedules):
             self.cfg.schedules[index].enabled = enabled
 
+    def set_paused(self, paused: bool) -> None:
+        self.cfg.paused = paused
+
     def save(self) -> None:
         save_config(self.cfg)
 

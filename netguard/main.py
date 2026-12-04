@@ -7,12 +7,22 @@ import sys
 
 
 def main() -> int:
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
     from netguard.ui.main_window import MainWindow
+    from netguard.ui.tray import NetGuardTray
 
     app = QApplication(sys.argv)
+    app.setApplicationName("NetGuard")
     win = MainWindow()
+
+    if QSystemTrayIcon.isSystemTrayAvailable():
+        tray = NetGuardTray(win, app)
+        win.set_tray(tray)
+        tray.show()
+        # Keep the app alive when the window is closed to the tray.
+        app.setQuitOnLastWindowClosed(False)
+
     win.show()
     return app.exec()
 

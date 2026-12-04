@@ -92,6 +92,8 @@ class FilterEngine:
 
     def decide(self, client_ip: str, qname: str) -> tuple[str, str]:
         """Return ("allow"|"block", reason)."""
+        if self.cfg.paused:
+            return "allow", "paused"
         active = self._active_schedules()
         mode = self._device_mode(client_ip, active)
         if mode == "block":
