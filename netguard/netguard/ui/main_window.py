@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import socket
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
-    QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
-    QMainWindow, QMessageBox, QPushButton, QSpinBox, QTableWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
+    QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
+    QListWidget, QMainWindow, QMessageBox, QPushButton, QSpinBox, QTableWidget,
     QTableWidgetItem, QTabWidget, QTimeEdit, QVBoxLayout, QWidget,
 )
 from PySide6.QtCore import QTime
@@ -19,6 +20,7 @@ from ..app import AppState
 from ..schedule import (
     ACTION_BLOCK_CATEGORIES, ACTION_BLOCK_DEVICE, WEEKDAY_LABELS, Schedule,
 )
+from ..storage import export_config, import_config
 
 MODES = ["allow", "filter", "block"]
 MODE_LABELS = {
@@ -451,6 +453,17 @@ class MainWindow(QMainWindow):
         form.addRow(btn_row)
         layout.addWidget(form_box)
 
+        io_box = QGroupBox("Backup / transfer settings")
+        io_layout = QHBoxLayout(io_box)
+        export_btn = QPushButton("Export settings…")
+        import_btn = QPushButton("Import settings…")
+        export_btn.clicked.connect(self._export_settings)
+        import_btn.clicked.connect(self._import_settings)
+        io_layout.addWidget(export_btn)
+        io_layout.addWidget(import_btn)
+        io_layout.addStretch()
+        layout.addWidget(io_box)
+
         guide = QLabel(
             "<b>How enforcement works</b><br>"
             "This app blocks by answering DNS. Devices are filtered only while "
@@ -488,6 +501,76 @@ class MainWindow(QMainWindow):
 
     def _stop_server(self) -> None:
         self.state.stop_server()
+        self._refresh_tray()
+
+    # --- export / import --------------------------------------------
+    def _export_settings(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export settings", "netguard-settings.json",
+            "JSON files (*.json)",
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".json"):
+            path += ".json"
+        try:
+            export_config(self.state.cfg, Path(path))
+        except OSError as exc:
+            QMessageBox.critical(self, "Export failed", str(exc))
+            return
+        QMessageBox.information(
+            self, "Exported", f"Settings saved to:\n{path}"
+        )
+
+    def _import_settings(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Import settings", "", "JSON files (*.json)"
+        )
+        if not path:
+            return
+        try:
+            cfg = import_config(Path(path))
+        except ValueError as exc:
+            QMessageBox.critical(self, "Import failed", str(exc))
+            return
+        if QMessageBox.question(
+            self, "Replace settings?",
+            "This replaces your current categories, custom domains, device "
+            "rules and schedules with the imported ones. Continue?",
+        ) != QMessageBox.Yes:
+            return
+
+        running = self.state.server.is_running
+        old_addr = (self.state.cfg.listen_host, self.state.cfg.listen_port)
+        self.state.cfg = cfg
+        self.state.engine.cfg = cfg
+        self.state.save()
+        # Rebind the server if the listen address changed.
+        if running and (cfg.listen_host, cfg.listen_port) != old_addr:
+            self.state.stop_server()
+            try:
+                self.state.start_server()
+            except OSError as exc:
+                QMessageBox.warning(
+                    self, "Server not restarted",
+                    f"Settings imported, but the server could not rebind:\n{exc}",
+                )
+        self._reload_all_from_config()
+        QMessageBox.information(self, "Imported", "Settings imported.")
+
+    def _reload_all_from_config(self) -> None:
+        """Push the current config into every tab's widgets."""
+        for key, cb in self.cat_checks.items():
+            cb.blockSignals(True)
+            cb.setChecked(self.state.cfg.enabled_categories.get(key, False))
+            cb.blockSignals(False)
+        self.custom_list.clear()
+        self.custom_list.addItems(self.state.cfg.custom_blocklist)
+        self.host_edit.setText(self.state.cfg.listen_host)
+        self.port_spin.setValue(self.state.cfg.listen_port)
+        self.upstream_edit.setText(self.state.cfg.upstream)
+        self._reload_schedules()
+        self.refresh_devices()
         self._refresh_tray()
 
     def closeEvent(self, event) -> None:  # noqa: N802

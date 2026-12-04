@@ -27,7 +27,9 @@ completely — all for a network you administer.
   that follows (true byte-level bandwidth needs the gateway/router). Stats are
   saved to disk by the background daemon, so the GUI shows figures it gathered.
 - **Activity** — live query log showing what was allowed or blocked, and counts.
-- **Setup** — configure and start/stop the DNS server; router guidance.
+- **Setup** — configure and start/stop the DNS server; export/import all
+  settings (categories, custom domains, device rules and schedules) as a JSON
+  file for backup or moving to another machine; router guidance.
 - **System tray** — a shield icon (green = protecting, grey = paused) with a
   menu to open the window, pause/resume all filtering instantly, start/stop the
   DNS server, or quit. Closing the window hides it to the tray; the server keeps
