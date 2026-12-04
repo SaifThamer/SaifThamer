@@ -490,9 +490,20 @@ class MainWindow(QMainWindow):
         self.port_spin.setRange(1, 65535)
         self.port_spin.setValue(self.state.cfg.listen_port)
         self.upstream_edit = QLineEdit(self.state.cfg.upstream)
+        self.upstream_port_spin = QSpinBox()
+        self.upstream_port_spin.setRange(1, 65535)
+        self.upstream_port_spin.setValue(self.state.cfg.upstream_port)
+        self.acl_edit = QLineEdit(", ".join(self.state.cfg.allowed_client_cidrs))
+        self.acl_edit.setToolTip(
+            "Comma-separated networks allowed to query this resolver. "
+            "Clients outside these are ignored, so the server is not an open "
+            "resolver. Default: private/LAN ranges only."
+        )
         form.addRow("Listen host:", self.host_edit)
         form.addRow("Listen port:", self.port_spin)
         form.addRow("Upstream resolver:", self.upstream_edit)
+        form.addRow("Upstream port:", self.upstream_port_spin)
+        form.addRow("Allowed clients:", self.acl_edit)
 
         btn_row = QHBoxLayout()
         self.start_btn = QPushButton("Start server")
@@ -540,6 +551,10 @@ class MainWindow(QMainWindow):
         self.state.cfg.listen_host = self.host_edit.text().strip() or "0.0.0.0"
         self.state.cfg.listen_port = self.port_spin.value()
         self.state.cfg.upstream = self.upstream_edit.text().strip() or "1.1.1.1"
+        self.state.cfg.upstream_port = self.upstream_port_spin.value()
+        self.state.cfg.allowed_client_cidrs = [
+            c.strip() for c in self.acl_edit.text().split(",") if c.strip()
+        ]
         self.state.save()
         try:
             self.state.start_server()
@@ -621,6 +636,8 @@ class MainWindow(QMainWindow):
         self.host_edit.setText(self.state.cfg.listen_host)
         self.port_spin.setValue(self.state.cfg.listen_port)
         self.upstream_edit.setText(self.state.cfg.upstream)
+        self.upstream_port_spin.setValue(self.state.cfg.upstream_port)
+        self.acl_edit.setText(", ".join(self.state.cfg.allowed_client_cidrs))
         self._reload_schedules()
         self.refresh_devices()
         self._refresh_tray()

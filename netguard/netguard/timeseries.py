@@ -90,7 +90,8 @@ class TimeSeries:
                 "width": self.width,
                 "buckets": {str(b): v for b, v in self._buckets.items()},
             }
-        path.write_text(json.dumps(data), encoding="utf-8")
+        from .storage import _write_private
+        _write_private(path, json.dumps(data))
 
     def load(self, path: Path | None = None) -> None:
         path = path or timeseries_path()

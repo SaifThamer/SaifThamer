@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import Callable, Deque, Optional
 
 from . import blocklists, schedule
+from .acl import ip_allowed
 from .stats import StatsCollector
 from .storage import Config
 from .timeseries import TimeSeries
@@ -143,6 +144,7 @@ class DNSFilterServer:
         self._running = threading.Event()
         self.blocked_count = 0
         self.allowed_count = 0
+        self.denied_count = 0  # queries dropped by the client ACL
 
     @property
     def cfg(self) -> Config:
@@ -184,6 +186,12 @@ class DNSFilterServer:
             except OSError:
                 break
             client_ip = addr[0]
+            # Drop queries from clients outside the allowed networks without
+            # replying, so the resolver cannot be used as an open/amplifier.
+            cidrs = self.cfg.allowed_client_cidrs
+            if cidrs and not ip_allowed(client_ip, cidrs):
+                self.denied_count += 1
+                continue
             try:
                 request = DNSRecord.parse(data)
             except Exception:
@@ -213,8 +221,18 @@ class DNSFilterServer:
             self.timeline.record(action)
 
     def _forward(self, data: bytes, timeout: float = 3.0) -> bytes:
+        """Forward a query to the upstream resolver, guarding against spoofed
+        replies: connect() so the kernel only accepts datagrams from the
+        upstream, and verify the DNS transaction ID (first two bytes) matches.
+        """
+        req_id = data[:2] if len(data) >= 2 else None
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as up:
             up.settimeout(timeout)
-            up.sendto(data, (self.cfg.upstream, 53))
-            answer, _ = up.recvfrom(4096)
-            return answer
+            up.connect((self.cfg.upstream, self.cfg.upstream_port))
+            up.send(data)
+            # Ignore any datagram whose transaction ID does not match; keep
+            # reading until a valid one arrives or the socket times out.
+            while True:
+                answer = up.recv(4096)
+                if req_id is None or answer[:2] == req_id:
+                    return answer

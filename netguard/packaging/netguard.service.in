@@ -12,7 +12,19 @@ Restart=on-failure
 RestartSec=5
 # Allow binding the privileged DNS port 53 without running as root.
 AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=true
+# Sandbox hardening.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@CONFIGHOME@/netguard
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+LockPersonality=true
 # Config lives in the user's ~/.config/netguard
 Environment=XDG_CONFIG_HOME=@CONFIGHOME@
 

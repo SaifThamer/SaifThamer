@@ -132,7 +132,8 @@ class StatsCollector:
                 "saved": time.time(),
                 "devices": [s.to_dict() for s in self._devices.values()],
             }
-        path.write_text(json.dumps(data), encoding="utf-8")
+        from .storage import _write_private
+        _write_private(Path(path), json.dumps(data))
 
     def load(self, path: Path | None = None) -> None:
         path = path or stats_path()

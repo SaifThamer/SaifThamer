@@ -107,6 +107,33 @@ bind port 53). Remove with
 > service picks them up within a couple of seconds. Use port **53** in the
 > service for network-wide filtering (point your router's DHCP DNS at this host).
 
+## Security
+
+NetGuard runs a DNS server, so it is treated as a network-facing service:
+
+- **Client allow-list (not an open resolver).** The server answers only clients
+  on local/private networks by default (`127/8`, `10/8`, `172.16/12`,
+  `192.168/16`, link-local, IPv6 ULA/loopback). Queries from any other address
+  are dropped with no reply, so even when bound to `0.0.0.0` the server cannot
+  be abused as an open resolver for DNS amplification. Edit **Allowed clients**
+  in the Setup tab to widen or narrow this.
+- **Spoof-resistant forwarding.** Upstream queries use a `connect()`ed socket
+  (the kernel drops datagrams from any other source) and the reply's DNS
+  transaction ID is verified, so off-path forged answers are discarded.
+- **Owner-only files.** `config.json`, `stats.json` and `timeline.json` (which
+  contain device names and looked-up domains) are written `0600`.
+- **Hardened service.** The systemd unit drops to `CAP_NET_BIND_SERVICE` only,
+  with `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome=read-only`,
+  `PrivateTmp` and namespace/address-family restrictions.
+- **Malformed input is ignored.** Unparseable DNS packets are skipped; device
+  discovery uses fixed argument lists (no shell), and CIDRs are validated.
+
+Known limitations (by design): a client can still escape DNS filtering by
+setting its own resolver — use the router for enforcement; the resolver is
+UDP-only (no DoT/DoH termination, though the upstream host/port is
+configurable, e.g. to a local encrypting proxy); and there is no per-client
+query-rate limiting yet.
+
 ## Tests
 
 ```bash
