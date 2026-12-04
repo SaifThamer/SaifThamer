@@ -7,13 +7,18 @@ import socket
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog,
-    QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox, QPushButton,
-    QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
+    QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
+    QMainWindow, QMessageBox, QPushButton, QSpinBox, QTableWidget,
+    QTableWidgetItem, QTabWidget, QTimeEdit, QVBoxLayout, QWidget,
 )
+from PySide6.QtCore import QTime
 
 from .. import __version__, blocklists
 from ..app import AppState
+from ..schedule import (
+    ACTION_BLOCK_CATEGORIES, ACTION_BLOCK_DEVICE, WEEKDAY_LABELS, Schedule,
+)
 
 MODES = ["allow", "filter", "block"]
 MODE_LABELS = {
@@ -45,6 +50,7 @@ class MainWindow(QMainWindow):
         tabs = QTabWidget()
         tabs.addTab(self._devices_tab(), "Devices")
         tabs.addTab(self._filtering_tab(), "Filtering")
+        tabs.addTab(self._schedules_tab(), "Schedules")
         tabs.addTab(self._activity_tab(), "Activity")
         tabs.addTab(self._setup_tab(), "Setup")
         self.setCentralWidget(tabs)
@@ -132,8 +138,6 @@ class MainWindow(QMainWindow):
         cat_box = QGroupBox("Categories to block (in Filter mode)")
         cat_layout = QVBoxLayout(cat_box)
         self.cat_checks = {}
-        from PySide6.QtWidgets import QCheckBox
-
         for key, (label, _domains) in blocklists.CATEGORIES.items():
             cb = QCheckBox(label)
             cb.setChecked(self.state.cfg.enabled_categories.get(key, False))
@@ -180,6 +184,86 @@ class MainWindow(QMainWindow):
             self.state.remove_custom_domain(item.text())
             self.state.save()
             self.custom_list.takeItem(self.custom_list.row(item))
+
+    # -------------------------------------------------------------- Schedules
+    def _schedules_tab(self) -> QWidget:
+        w = QWidget()
+        layout = QVBoxLayout(w)
+        layout.addWidget(QLabel(
+            "Blocking that only applies during the chosen days and hours. "
+            "Overnight windows (e.g. 22:00–07:00) are supported."
+        ))
+        self.sched_table = QTableWidget(0, 5)
+        self.sched_table.setHorizontalHeaderLabels(
+            ["On", "Name", "When", "Target", "What"]
+        )
+        self.sched_table.horizontalHeader().setSectionResizeMode(
+            2, QHeaderView.Stretch
+        )
+        layout.addWidget(self.sched_table)
+
+        row = QHBoxLayout()
+        add_btn = QPushButton("Add schedule…")
+        del_btn = QPushButton("Remove selected")
+        add_btn.clicked.connect(self._add_schedule)
+        del_btn.clicked.connect(self._remove_schedule)
+        row.addWidget(add_btn)
+        row.addWidget(del_btn)
+        row.addStretch()
+        layout.addLayout(row)
+        self._reload_schedules()
+        return w
+
+    def _reload_schedules(self) -> None:
+        schedules = self.state.cfg.schedules
+        self.sched_table.setRowCount(len(schedules))
+        for i, s in enumerate(schedules):
+            cb = QCheckBox()
+            cb.setChecked(s.enabled)
+            cb.toggled.connect(
+                lambda on, idx=i: self._toggle_schedule(idx, on)
+            )
+            self.sched_table.setCellWidget(i, 0, cb)
+            self.sched_table.setItem(i, 1, QTableWidgetItem(s.name or "—"))
+            self.sched_table.setItem(i, 2, QTableWidgetItem(s.describe_window()))
+            if s.action == ACTION_BLOCK_DEVICE:
+                target = self._device_label(s.target_mac)
+                what = "Block device (all internet)"
+            else:
+                target = "—"
+                what = "Block: " + ", ".join(
+                    blocklists.category_label(c) for c in s.categories
+                )
+            self.sched_table.setItem(i, 3, QTableWidgetItem(target))
+            self.sched_table.setItem(i, 4, QTableWidgetItem(what))
+
+    def _device_label(self, mac: str) -> str:
+        rule = self.state.cfg.device_rules.get(mac.lower())
+        if rule and rule.name:
+            return f"{rule.name} ({mac})"
+        return mac
+
+    def _toggle_schedule(self, index: int, enabled: bool) -> None:
+        self.state.toggle_schedule(index, enabled)
+        self.state.save()
+
+    def _add_schedule(self) -> None:
+        dlg = ScheduleDialog(self.state, self)
+        if dlg.exec() == QDialog.Accepted:
+            sched = dlg.build_schedule()
+            if sched is None:
+                return
+            self.state.add_schedule(sched)
+            self.state.save()
+            self._reload_schedules()
+
+    def _remove_schedule(self) -> None:
+        row = self.sched_table.currentRow()
+        if row < 0:
+            return
+        self.state.remove_schedule(row)
+        self.state.save()
+        self._reload_schedules()
 
     # --------------------------------------------------------------- Activity
     def _activity_tab(self) -> QWidget:
@@ -292,3 +376,109 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802
         self.state.stop_server()
         super().closeEvent(event)
+
+
+class ScheduleDialog(QDialog):
+    """Dialog to create a time-window blocking schedule."""
+
+    def __init__(self, state: AppState, parent=None):
+        super().__init__(parent)
+        self.state = state
+        self.setWindowTitle("New schedule")
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+
+        self.name_edit = QLineEdit()
+        self.name_edit.setPlaceholderText("e.g. Bedtime, Homework")
+        form.addRow("Name:", self.name_edit)
+
+        self.start_edit = QTimeEdit(QTime(22, 0))
+        self.end_edit = QTimeEdit(QTime(7, 0))
+        self.start_edit.setDisplayFormat("HH:mm")
+        self.end_edit.setDisplayFormat("HH:mm")
+        form.addRow("Start:", self.start_edit)
+        form.addRow("End:", self.end_edit)
+
+        days_row = QHBoxLayout()
+        self.day_checks = []
+        for i, label in enumerate(WEEKDAY_LABELS):
+            cb = QCheckBox(label)
+            cb.setChecked(i < 5)  # Mon–Fri default
+            self.day_checks.append(cb)
+            days_row.addWidget(cb)
+        days_box = QGroupBox("Days")
+        days_box.setLayout(days_row)
+
+        self.action_combo = QComboBox()
+        self.action_combo.addItem("Block a device (all internet)", ACTION_BLOCK_DEVICE)
+        self.action_combo.addItem("Block categories", ACTION_BLOCK_CATEGORIES)
+        self.action_combo.currentIndexChanged.connect(self._update_target)
+        form.addRow("Action:", self.action_combo)
+
+        self.device_combo = QComboBox()
+        for mac, rule in self.state.cfg.device_rules.items():
+            self.device_combo.addItem(
+                f"{rule.name or mac} ({mac})", mac
+            )
+        for d in self.state.devices:
+            if d.mac_key not in self.state.cfg.device_rules:
+                label = d.hostname or d.ip
+                self.device_combo.addItem(f"{label} ({d.mac})", d.mac_key)
+        form.addRow("Device:", self.device_combo)
+
+        self.cat_box = QGroupBox("Categories")
+        cat_layout = QVBoxLayout(self.cat_box)
+        self.cat_checks = {}
+        for key, (label, _d) in blocklists.CATEGORIES.items():
+            cb = QCheckBox(label)
+            self.cat_checks[key] = cb
+            cat_layout.addWidget(cb)
+
+        layout.addLayout(form)
+        layout.addWidget(days_box)
+        layout.addWidget(self.cat_box)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._update_target()
+
+    def _update_target(self) -> None:
+        is_device = self.action_combo.currentData() == ACTION_BLOCK_DEVICE
+        self.device_combo.setEnabled(is_device)
+        self.cat_box.setEnabled(not is_device)
+
+    def build_schedule(self) -> Schedule | None:
+        days = [i for i, cb in enumerate(self.day_checks) if cb.isChecked()]
+        if not days:
+            QMessageBox.warning(self, "No days", "Pick at least one day.")
+            return None
+        action = self.action_combo.currentData()
+        sched = Schedule(
+            name=self.name_edit.text().strip(),
+            days=days,
+            start=self.start_edit.time().toString("HH:mm"),
+            end=self.end_edit.time().toString("HH:mm"),
+            action=action,
+        )
+        if action == ACTION_BLOCK_DEVICE:
+            mac = self.device_combo.currentData()
+            if not mac:
+                QMessageBox.warning(
+                    self, "No device",
+                    "No devices available. Refresh the Devices tab first.",
+                )
+                return None
+            sched.target_mac = mac
+        else:
+            cats = [k for k, cb in self.cat_checks.items() if cb.isChecked()]
+            if not cats:
+                QMessageBox.warning(
+                    self, "No categories", "Pick at least one category."
+                )
+                return None
+            sched.categories = cats
+        return sched

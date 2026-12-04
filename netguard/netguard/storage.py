@@ -7,6 +7,8 @@ import os
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
+from .schedule import Schedule
+
 
 def config_dir() -> Path:
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
@@ -46,9 +48,12 @@ class Config:
     custom_blocklist: list[str] = field(default_factory=list)
     # MAC (lower-case) -> DeviceRule
     device_rules: dict[str, DeviceRule] = field(default_factory=dict)
+    # Time-window blocking schedules
+    schedules: list[Schedule] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         d = asdict(self)
+        d["schedules"] = [s.to_dict() for s in self.schedules]
         return d
 
     @classmethod
@@ -64,6 +69,9 @@ class Config:
             cfg.device_rules[mac.lower()] = DeviceRule(
                 name=rule.get("name", ""), mode=rule.get("mode", "filter")
             )
+        cfg.schedules = [
+            Schedule.from_dict(s) for s in data.get("schedules", [])
+        ]
         return cfg
 
 
