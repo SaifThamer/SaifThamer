@@ -53,6 +53,46 @@ features. NetGuard intentionally does not use ARP spoofing or packet injection,
 which on a shared network are indistinguishable from an attack and are
 unreliable.
 
+## Run as a background service (auto-start at boot)
+
+The GUI is optional. A headless daemon (`python -m netguard.daemon`) runs the
+DNS server without a display, refreshes the device list every 30 s, and
+**hot-reloads the config** when you change it in the GUI — so you can tune rules
+and schedules while the service keeps running.
+
+### Linux (systemd)
+
+```bash
+sudo ./scripts/install-service.sh      # enable + start now, and at every boot
+journalctl -u netguard.service -f      # watch logs
+sudo ./scripts/uninstall-service.sh    # remove
+```
+
+The unit grants `CAP_NET_BIND_SERVICE`, so it can bind privileged port 53
+without running as root. Config is read from the installing user's
+`~/.config/netguard`.
+
+### macOS (launchd)
+
+```bash
+sudo ./scripts/install-service-macos.sh
+sudo launchctl unload -w /Library/LaunchDaemons/com.netguard.daemon.plist  # stop
+```
+
+### Windows (Scheduled Task, run as Administrator)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-service.ps1
+```
+
+Registers a task named **NetGuard** that starts at boot as SYSTEM (needed to
+bind port 53). Remove with
+`Unregister-ScheduledTask -TaskName NetGuard -Confirm:$false`.
+
+> Run the GUI and the service together: edit rules/schedules in the GUI, the
+> service picks them up within a couple of seconds. Use port **53** in the
+> service for network-wide filtering (point your router's DHCP DNS at this host).
+
 ## Tests
 
 ```bash
@@ -66,15 +106,17 @@ domains, per-device allow/filter/block), and neighbour-table parsing.
 
 ```
 netguard/
-  main.py                 entry point
+  main.py                 GUI entry point
   netguard/
-    app.py                orchestration (discovery + filter + storage)
+    app.py                orchestration (discovery + filter + storage + reload)
+    daemon.py             headless background service
     discovery.py          read-only LAN device discovery
     dns_filter.py         filter engine + UDP DNS server
     blocklists.py         category domain lists
     schedule.py           time-window schedules (day/time, overnight)
     storage.py            config load/save
     ui/main_window.py     PySide6 window + schedule dialog
-  tests/test_core.py
-  tests/test_schedule.py
+  packaging/              systemd unit + launchd plist templates
+  scripts/                install/uninstall service (Linux/macOS/Windows)
+  tests/                  core, schedule and daemon tests
 ```

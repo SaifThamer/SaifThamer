@@ -76,6 +76,22 @@ class AppState:
     def save(self) -> None:
         save_config(self.cfg)
 
+    def reload_config(self) -> bool:
+        """Re-read config from disk into the live engine.
+
+        Returns True when the listen host/port changed (caller must restart
+        the server for it to take effect). Rules, categories, custom domains
+        and schedules apply immediately via the shared engine reference.
+        """
+        new = load_config()
+        host_or_port_changed = (
+            new.listen_host != self.cfg.listen_host
+            or new.listen_port != self.cfg.listen_port
+        )
+        self.cfg = new
+        self.engine.cfg = new
+        return host_or_port_changed
+
     # --- server ------------------------------------------------------
     def start_server(self) -> None:
         self.server.start()
