@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import Callable, Deque, Optional
 
 from . import blocklists, schedule
+from .stats import StatsCollector
 from .storage import Config
 
 
@@ -43,6 +44,10 @@ class FilterEngine:
         self.cfg = cfg
         self._resolve_mac = resolve_mac
         self._now_fn = now_fn
+
+    def mac_for(self, client_ip: str):
+        """Public MAC lookup for a client IP (or None)."""
+        return self._resolve_mac(client_ip)
 
     def _active_schedules(self) -> list[schedule.Schedule]:
         return schedule.active_schedules(self.cfg.schedules, self._now_fn())
@@ -121,9 +126,15 @@ class FilterEngine:
 class DNSFilterServer:
     """UDP DNS server that forwards allowed queries to an upstream resolver."""
 
-    def __init__(self, engine: FilterEngine, log_size: int = 500):
+    def __init__(
+        self,
+        engine: FilterEngine,
+        log_size: int = 500,
+        stats: Optional[StatsCollector] = None,
+    ):
         self.engine = engine
         self.log: Deque[QueryLog] = deque(maxlen=log_size)
+        self.stats = stats or StatsCollector()
         self._sock: Optional[socket.socket] = None
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Event()
@@ -192,6 +203,9 @@ class DNSFilterServer:
                     self._sock.sendto(reply.pack(), addr)
             self.log.append(
                 QueryLog(time.time(), client_ip, qname, action, reason)
+            )
+            self.stats.record(
+                client_ip, self.engine.mac_for(client_ip), qname, action, reason
             )
 
     def _forward(self, data: bytes, timeout: float = 3.0) -> bytes:

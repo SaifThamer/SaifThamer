@@ -25,6 +25,7 @@ log = logging.getLogger("netguard.daemon")
 
 REFRESH_EVERY = 30.0   # seconds between device-table refreshes
 CONFIG_POLL = 2.0      # seconds between config mtime checks
+STATS_SAVE_EVERY = 20.0  # seconds between stats snapshots to disk
 
 
 class Daemon:
@@ -63,12 +64,15 @@ class Daemon:
 
     def run(self, once: bool = False) -> None:
         """Run the service loop. With once=True, do a single iteration."""
+        # Resume stats gathered by an earlier run.
+        self.state.server.stats.load()
         self.state.refresh_devices()
         self.state.start_server()
         c = self.state.cfg
         log.info("serving DNS on %s:%s -> upstream %s",
                  c.listen_host, c.listen_port, c.upstream)
         last_refresh = time.monotonic()
+        last_stats = time.monotonic()
         try:
             while not self._stop.is_set():
                 self._maybe_reload()
@@ -79,11 +83,15 @@ class Daemon:
                     except Exception as exc:  # noqa: BLE001
                         log.debug("device refresh failed: %s", exc)
                     last_refresh = now
+                if now - last_stats >= STATS_SAVE_EVERY:
+                    self.state.server.stats.save()
+                    last_stats = now
                 if once:
                     break
                 self._stop.wait(CONFIG_POLL)
         finally:
             self.state.stop_server()
+            self.state.server.stats.save()
             log.info("stopped")
 
 
