@@ -54,6 +54,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._filtering_tab(), "Filtering")
         tabs.addTab(self._schedules_tab(), "Schedules")
         tabs.addTab(self._stats_tab(), "Usage")
+        tabs.addTab(self._timeline_tab(), "Timeline")
         tabs.addTab(self._activity_tab(), "Activity")
         tabs.addTab(self._setup_tab(), "Setup")
         self.setCentralWidget(tabs)
@@ -381,6 +382,56 @@ class MainWindow(QMainWindow):
         self._refresh_stats()
         self.stat_detail.setText("Stats reset.")
 
+    # --------------------------------------------------------------- Timeline
+    def _timeline_tab(self) -> QWidget:
+        from .chart import TimelineChart
+
+        w = QWidget()
+        layout = QVBoxLayout(w)
+
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel("Window:"))
+        self.window_combo = QComboBox()
+        for label, mins in [("Last 30 min", 30), ("Last hour", 60),
+                            ("Last 3 hours", 180)]:
+            self.window_combo.addItem(label, mins)
+        self.window_combo.setCurrentIndex(1)
+        self.window_combo.currentIndexChanged.connect(self._refresh_timeline)
+        bar.addWidget(self.window_combo)
+        bar.addStretch()
+        self.timeline_summary = QLabel("")
+        bar.addWidget(self.timeline_summary)
+        layout.addLayout(bar)
+
+        self.timeline_chart = TimelineChart()
+        layout.addWidget(self.timeline_chart)
+        layout.addWidget(QLabel(
+            "Allowed (blue) and blocked (orange) DNS lookups per minute."
+        ))
+        self._refresh_timeline()
+        return w
+
+    def _timeline_source(self, buckets: int):
+        if self.state.server.is_running:
+            return self.state.server.timeline.series(buckets)
+        from ..timeseries import TimeSeries
+        return TimeSeries.load_series(buckets)
+
+    def _refresh_timeline(self) -> None:
+        if not hasattr(self, "timeline_chart"):
+            return
+        mins = self.window_combo.currentData() or 60
+        series = self._timeline_source(mins)
+        self.timeline_chart.set_data(series)
+        allowed = sum(a for _t, a, _b in series)
+        blocked = sum(b for _t, _a, b in series)
+        total = allowed + blocked
+        pct = (blocked / total * 100) if total else 0
+        self.timeline_summary.setText(
+            f"{total} lookups · {allowed} allowed · {blocked} blocked "
+            f"({pct:.0f}% blocked)"
+        )
+
     # --------------------------------------------------------------- Activity
     def _activity_tab(self) -> QWidget:
         w = QWidget()
@@ -400,6 +451,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_activity(self) -> None:
         self._refresh_stats()
+        self._refresh_timeline()
         srv = self.state.server
         if srv.is_running:
             self.stats_label.setText(
