@@ -94,3 +94,26 @@ def save_config(cfg: Config, path: Path | None = None) -> None:
     path.write_text(
         json.dumps(cfg.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8"
     )
+
+
+def export_config(cfg: Config, path: Path) -> None:
+    """Write the current settings to an arbitrary file for sharing/backup."""
+    payload = {"netguard_settings_version": 1, **cfg.to_dict()}
+    Path(path).write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def import_config(path: Path) -> Config:
+    """Load settings from an exported file.
+
+    Raises ValueError if the file is not valid NetGuard settings JSON.
+    """
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        raise ValueError(f"cannot read settings file: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("settings file must contain a JSON object")
+    # Accept both exported files and plain config.json (no version marker).
+    return Config.from_dict(data)
