@@ -26,6 +26,9 @@ completely — all for a network you administer.
   *lookups*, not megabytes — a DNS resolver sees the questions, not the traffic
   that follows (true byte-level bandwidth needs the gateway/router). Stats are
   saved to disk by the background daemon, so the GUI shows figures it gathered.
+- **Timeline** — a per-minute activity chart (allowed vs blocked) over the last
+  30 min / hour / 3 hours, painted with QPainter (no extra dependencies), using
+  a colour-blind-safe blue/orange pair. Persisted by the daemon like the stats.
 - **Activity** — live query log showing what was allowed or blocked, and counts.
 - **Setup** — configure and start/stop the DNS server; export/import all
   settings (categories, custom domains, device rules and schedules) as a JSON
@@ -126,8 +129,10 @@ netguard/
     blocklists.py         category domain lists
     schedule.py           time-window schedules (day/time, overnight)
     stats.py              per-device DNS activity stats (+ persistence)
-    storage.py            config load/save
+    timeseries.py         bucketed activity time-series (+ persistence)
+    storage.py            config load/save/export/import
     ui/main_window.py     PySide6 window + schedule dialog
+    ui/chart.py           QPainter timeline chart
     ui/tray.py            system-tray icon and quick controls
   packaging/              systemd unit + launchd plist templates
   scripts/                install/uninstall service (Linux/macOS/Windows)

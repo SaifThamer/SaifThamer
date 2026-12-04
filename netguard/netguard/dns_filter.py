@@ -21,6 +21,7 @@ from typing import Callable, Deque, Optional
 from . import blocklists, schedule
 from .stats import StatsCollector
 from .storage import Config
+from .timeseries import TimeSeries
 
 
 @dataclass
@@ -131,10 +132,12 @@ class DNSFilterServer:
         engine: FilterEngine,
         log_size: int = 500,
         stats: Optional[StatsCollector] = None,
+        timeline: Optional[TimeSeries] = None,
     ):
         self.engine = engine
         self.log: Deque[QueryLog] = deque(maxlen=log_size)
         self.stats = stats or StatsCollector()
+        self.timeline = timeline or TimeSeries()
         self._sock: Optional[socket.socket] = None
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Event()
@@ -207,6 +210,7 @@ class DNSFilterServer:
             self.stats.record(
                 client_ip, self.engine.mac_for(client_ip), qname, action, reason
             )
+            self.timeline.record(action)
 
     def _forward(self, data: bytes, timeout: float = 3.0) -> bytes:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as up:

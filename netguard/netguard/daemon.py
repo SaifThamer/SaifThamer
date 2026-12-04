@@ -64,8 +64,9 @@ class Daemon:
 
     def run(self, once: bool = False) -> None:
         """Run the service loop. With once=True, do a single iteration."""
-        # Resume stats gathered by an earlier run.
+        # Resume stats and timeline gathered by an earlier run.
         self.state.server.stats.load()
+        self.state.server.timeline.load()
         self.state.refresh_devices()
         self.state.start_server()
         c = self.state.cfg
@@ -85,6 +86,7 @@ class Daemon:
                     last_refresh = now
                 if now - last_stats >= STATS_SAVE_EVERY:
                     self.state.server.stats.save()
+                    self.state.server.timeline.save()
                     last_stats = now
                 if once:
                     break
@@ -92,6 +94,7 @@ class Daemon:
         finally:
             self.state.stop_server()
             self.state.server.stats.save()
+            self.state.server.timeline.save()
             log.info("stopped")
 
 
