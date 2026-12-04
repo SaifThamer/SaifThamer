@@ -105,6 +105,13 @@ binaries → Run workflow) and download the `NetGuard-windows` artifact.
 ./scripts/build-exe.sh      # -> dist/NetGuard  (Linux)  or  dist/NetGuard.app (macOS)
 ```
 
+Build tooling (PyInstaller, Pillow) is pinned in `build-requirements.txt`:
+
+```bash
+pip install -r requirements.txt -r build-requirements.txt
+pyinstaller --clean --noconfirm netguard.spec
+```
+
 ## Run as a background service (auto-start at boot)
 
 The GUI is optional. A headless daemon (`python -m netguard.daemon`) runs the

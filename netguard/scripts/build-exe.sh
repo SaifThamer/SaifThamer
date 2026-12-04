@@ -10,7 +10,7 @@ cd "$REPO_DIR"
 python3 -m venv .buildenv
 PY="$REPO_DIR/.buildenv/bin/python"
 "$PY" -m pip install --upgrade pip
-"$PY" -m pip install -r requirements.txt pyinstaller
+"$PY" -m pip install -r requirements.txt -r build-requirements.txt
 "$PY" -m PyInstaller --clean --noconfirm netguard.spec
 
 echo

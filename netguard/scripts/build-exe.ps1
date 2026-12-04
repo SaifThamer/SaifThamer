@@ -11,7 +11,7 @@ python -m venv .buildenv
 $Py = Join-Path $RepoDir ".buildenv\Scripts\python.exe"
 
 & $Py -m pip install --upgrade pip
-& $Py -m pip install -r requirements.txt pyinstaller
+& $Py -m pip install -r requirements.txt -r build-requirements.txt
 
 Write-Host "Building NetGuard.exe..."
 & $Py -m PyInstaller --clean --noconfirm netguard.spec
