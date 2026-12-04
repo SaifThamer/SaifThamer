@@ -21,6 +21,11 @@ completely — all for a network you administer.
 - **Schedules** — time-window blocking: pick days + start/end time to block a
   specific device or chosen categories only during those hours (e.g. bedtime
   22:00–07:00, study hours, weekend limits). Overnight windows are supported.
+- **Usage** — per-device DNS activity: total lookups, allowed vs blocked, block
+  %, last seen, and per-device top domains and block reasons. These count DNS
+  *lookups*, not megabytes — a DNS resolver sees the questions, not the traffic
+  that follows (true byte-level bandwidth needs the gateway/router). Stats are
+  saved to disk by the background daemon, so the GUI shows figures it gathered.
 - **Activity** — live query log showing what was allowed or blocked, and counts.
 - **Setup** — configure and start/stop the DNS server; router guidance.
 - **System tray** — a shield icon (green = protecting, grey = paused) with a
@@ -118,6 +123,7 @@ netguard/
     dns_filter.py         filter engine + UDP DNS server
     blocklists.py         category domain lists
     schedule.py           time-window schedules (day/time, overnight)
+    stats.py              per-device DNS activity stats (+ persistence)
     storage.py            config load/save
     ui/main_window.py     PySide6 window + schedule dialog
     ui/tray.py            system-tray icon and quick controls

@@ -51,6 +51,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._devices_tab(), "Devices")
         tabs.addTab(self._filtering_tab(), "Filtering")
         tabs.addTab(self._schedules_tab(), "Schedules")
+        tabs.addTab(self._stats_tab(), "Usage")
         tabs.addTab(self._activity_tab(), "Activity")
         tabs.addTab(self._setup_tab(), "Setup")
         self.setCentralWidget(tabs)
@@ -278,6 +279,106 @@ class MainWindow(QMainWindow):
         self.state.save()
         self._reload_schedules()
 
+    # ------------------------------------------------------------------ Usage
+    def _stats_tab(self) -> QWidget:
+        w = QWidget()
+        layout = QVBoxLayout(w)
+        layout.addWidget(QLabel(
+            "DNS activity per device — how many names each device looked up and "
+            "how many were blocked. (This counts lookups, not megabytes.)"
+        ))
+        self.stats_table = QTableWidget(0, 6)
+        self.stats_table.setHorizontalHeaderLabels(
+            ["Device", "Queries", "Allowed", "Blocked", "Block %", "Last seen"]
+        )
+        self.stats_table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.Stretch
+        )
+        self.stats_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.stats_table.itemSelectionChanged.connect(self._show_stat_detail)
+        layout.addWidget(self.stats_table)
+
+        self.stat_detail = QLabel("Select a device to see its top domains.")
+        self.stat_detail.setWordWrap(True)
+        self.stat_detail.setStyleSheet("color: #333;")
+        layout.addWidget(self.stat_detail)
+
+        row = QHBoxLayout()
+        reset_btn = QPushButton("Reset stats")
+        reset_btn.clicked.connect(self._reset_stats)
+        row.addWidget(reset_btn)
+        row.addStretch()
+        layout.addLayout(row)
+        self._stat_keys: list[str] = []
+        return w
+
+    def _stat_source(self):
+        """Live collector if we serve here, else the file the daemon wrote."""
+        if self.state.server.is_running:
+            return self.state.server.stats.snapshot()
+        from ..stats import StatsCollector
+        return StatsCollector.load_snapshot()
+
+    def _device_name_for_key(self, key: str, last_ip: str) -> str:
+        rule = self.state.cfg.device_rules.get(key)
+        if rule and rule.name:
+            return rule.name
+        for d in self.state.devices:
+            if d.mac_key == key:
+                return d.hostname or d.ip or last_ip or key
+        return last_ip or key
+
+    def _refresh_stats(self) -> None:
+        import time as _t
+        stats = sorted(
+            self._stat_source(), key=lambda s: s.queries, reverse=True
+        )
+        self._stat_keys = [s.key for s in stats]
+        self.stats_table.setRowCount(len(stats))
+        for row, s in enumerate(stats):
+            name = self._device_name_for_key(s.key, s.last_ip)
+            label = f"{name}  ({s.last_ip})" if s.last_ip else name
+            pct = (s.blocked / s.queries * 100) if s.queries else 0
+            when = _t.strftime("%H:%M:%S", _t.localtime(s.last_seen)) \
+                if s.last_seen else "—"
+            cells = [label, str(s.queries), str(s.allowed), str(s.blocked),
+                     f"{pct:.0f}%", when]
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                if col == 3 and s.blocked:
+                    item.setForeground(QColor("#c0392b"))
+                self.stats_table.setItem(row, col, item)
+
+    def _show_stat_detail(self) -> None:
+        row = self.stats_table.currentRow()
+        if row < 0 or row >= len(self._stat_keys):
+            return
+        key = self._stat_keys[row]
+        by_key = {s.key: s for s in self._stat_source()}
+        s = by_key.get(key)
+        if not s:
+            return
+        top = ", ".join(f"{d} ({n})" for d, n in s.top_domains(8)) or "—"
+        blocked = ", ".join(
+            f"{blocklists.category_label(r.split('@')[0])} ({n})"
+            for r, n in s.top_blocked_reasons(6)
+        ) or "none"
+        self.stat_detail.setText(
+            f"<b>Top domains:</b> {top}<br><b>Blocked by:</b> {blocked}"
+        )
+
+    def _reset_stats(self) -> None:
+        self.state.server.stats.reset()
+        try:
+            from ..stats import stats_path
+            p = stats_path()
+            if p.exists():
+                p.unlink()
+        except OSError:
+            pass
+        self._refresh_stats()
+        self.stat_detail.setText("Stats reset.")
+
     # --------------------------------------------------------------- Activity
     def _activity_tab(self) -> QWidget:
         w = QWidget()
@@ -296,6 +397,7 @@ class MainWindow(QMainWindow):
         return w
 
     def _refresh_activity(self) -> None:
+        self._refresh_stats()
         srv = self.state.server
         if srv.is_running:
             self.stats_label.setText(
