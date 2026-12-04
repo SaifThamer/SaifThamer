@@ -3,3 +3,8 @@ __pycache__/
 venv/
 .venv/
 config.json
+build/
+dist/
+*.buildenv
+.buildenv/
+*.spec.bak

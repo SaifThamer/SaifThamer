@@ -67,6 +67,41 @@ features. NetGuard intentionally does not use ARP spoofing or packet injection,
 which on a shared network are indistinguishable from an attack and are
 unreliable.
 
+## Build a standalone installer (.exe / app)
+
+NetGuard bundles into a single self-contained file with **PyInstaller** — no
+Python needed on the target machine.
+
+### Windows (.exe)
+
+A Windows `.exe` must be built on Windows. On a Windows PC with Python:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-exe.ps1
+```
+
+Output: `dist\NetGuard.exe`. Copy it to any Windows PC and double-click
+(run as Administrator if you use DNS port 53).
+
+### No Windows machine? Let GitHub build it
+
+Push a version tag and the included GitHub Actions workflow
+(`.github/workflows/build-exe.yml`) builds `NetGuard.exe` (plus Linux and
+macOS binaries) on hosted runners and attaches them to a Release:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+You can also run it on demand from the repo's **Actions** tab (Build NetGuard
+binaries → Run workflow) and download the `NetGuard-windows` artifact.
+
+### Linux / macOS
+
+```bash
+./scripts/build-exe.sh      # -> dist/NetGuard  (Linux)  or  dist/NetGuard.app (macOS)
+```
+
 ## Run as a background service (auto-start at boot)
 
 The GUI is optional. A headless daemon (`python -m netguard.daemon`) runs the
