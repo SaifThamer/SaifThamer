@@ -57,6 +57,9 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=app_icon,
+    # Windows: request elevation (admin) at launch, needed to bind DNS port 53
+    # and to change the system DNS for "Protect this computer".
+    uac_admin=True,
 )
 
 # macOS only: wrap the exe in a .app bundle.
