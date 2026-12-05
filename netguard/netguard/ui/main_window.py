@@ -217,8 +217,48 @@ class MainWindow(QMainWindow):
         row.addStretch()
         custom_layout.addLayout(row)
         layout.addWidget(custom_box)
+
+        # Reliable single-PC blocking via the hosts file.
+        hosts_box = QGroupBox("Block on THIS computer (most reliable)")
+        hosts_layout = QVBoxLayout(hosts_box)
+        hosts_layout.addWidget(QLabel(
+            "Writes the custom domains above to the Windows hosts file, which "
+            "blocks them on this PC directly — no DNS server, port or network "
+            "setup needed. Run NetGuard as administrator."
+        ))
+        hrow = QHBoxLayout()
+        self.hosts_apply_btn = QPushButton("🛡  Block these on this computer")
+        self.hosts_apply_btn.setStyleSheet("font-weight: bold;")
+        self.hosts_clear_btn = QPushButton("Unblock")
+        self.hosts_apply_btn.clicked.connect(self._hosts_apply)
+        self.hosts_clear_btn.clicked.connect(self._hosts_clear)
+        hrow.addWidget(self.hosts_apply_btn)
+        hrow.addWidget(self.hosts_clear_btn)
+        hrow.addStretch()
+        hosts_layout.addLayout(hrow)
+        self.hosts_status = QLabel("")
+        self.hosts_status.setWordWrap(True)
+        self.hosts_status.setStyleSheet("color: #555;")
+        hosts_layout.addWidget(self.hosts_status)
+        layout.addWidget(hosts_box)
         layout.addStretch()
         return w
+
+    def _hosts_apply(self) -> None:
+        ok, msg = self.state.block_on_this_computer()
+        self.hosts_status.setText(("✅ " if ok else "⚠️ ") + msg)
+        if not ok:
+            QMessageBox.warning(self, "Could not block", msg)
+        else:
+            QMessageBox.information(
+                self, "Blocked",
+                msg + "\n\nIf a site is still open, fully close and reopen "
+                "your browser (and turn off its \"Secure DNS\").",
+            )
+
+    def _hosts_clear(self) -> None:
+        ok, msg = self.state.unblock_on_this_computer()
+        self.hosts_status.setText(("✅ " if ok else "⚠️ ") + msg)
 
     def _on_category_toggled(self, key: str, checked: bool) -> None:
         self.state.set_category(key, checked)

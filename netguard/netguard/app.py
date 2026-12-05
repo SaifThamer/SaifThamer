@@ -6,7 +6,10 @@ from typing import Optional
 
 from . import discovery
 from .discovery import Device
-from . import sysdns
+import subprocess
+import sys
+
+from . import hostsfile, sysdns
 from .dns_filter import DNSFilterServer, FilterEngine
 from .schedule import Schedule
 from .storage import Config, DeviceRule, load_config, save_config
@@ -148,3 +151,34 @@ class AppState:
 
     def unprotect_computer(self) -> tuple[bool, str]:
         return sysdns.restore_protection()
+
+    # --- reliable local blocking via the hosts file -----------------
+    def block_on_this_computer(self) -> tuple[bool, str]:
+        """Write the custom blocklist to the system hosts file (needs admin).
+
+        This is the most reliable way to block sites on a single machine,
+        independent of any DNS server or network settings.
+        """
+        if not self.cfg.custom_blocklist:
+            return False, (
+                "Add the sites to block in the Filtering tab "
+                "(Custom blocked domains) first."
+            )
+        ok, msg = hostsfile.apply_block(self.cfg.custom_blocklist)
+        if ok and sys.platform == "win32":
+            try:
+                subprocess.run(["ipconfig", "/flushdns"], capture_output=True,
+                               timeout=15)
+            except (FileNotFoundError, subprocess.SubprocessError):
+                pass
+        return ok, msg
+
+    def unblock_on_this_computer(self) -> tuple[bool, str]:
+        ok, msg = hostsfile.clear_block()
+        if ok and sys.platform == "win32":
+            try:
+                subprocess.run(["ipconfig", "/flushdns"], capture_output=True,
+                               timeout=15)
+            except (FileNotFoundError, subprocess.SubprocessError):
+                pass
+        return ok, msg
