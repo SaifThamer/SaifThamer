@@ -152,6 +152,30 @@ class AppState:
     def unprotect_computer(self) -> tuple[bool, str]:
         return sysdns.restore_protection()
 
+    # --- whole-network filtering (via the router) -------------------
+    def enable_network_filtering(self) -> tuple[bool, str, str]:
+        """Prepare this PC to filter the whole network: bind 0.0.0.0:53 and
+        open the firewall. Returns (ok, message, lan_ip). The router still has
+        to point its DNS at lan_ip (that part is done on the router).
+        """
+        self.cfg.listen_host = "0.0.0.0"
+        self.cfg.listen_port = 53
+        ip = sysdns.local_ip()
+        if not self.server.is_running:
+            try:
+                self.start_server()
+            except OSError as exc:
+                return False, (
+                    f"Could not bind DNS port 53: {exc}. "
+                    "Run NetGuard as administrator."
+                ), ip
+        ok, msg = sysdns.allow_dns_through_firewall()
+        self.save()
+        return ok, msg, ip
+
+    def disable_network_filtering(self) -> tuple[bool, str]:
+        return sysdns.remove_dns_firewall()
+
     # --- reliable local blocking via the hosts file -----------------
     def block_on_this_computer(self) -> tuple[bool, str]:
         """Write the custom blocklist to the system hosts file (needs admin).

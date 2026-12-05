@@ -55,3 +55,18 @@ def test_parse_windows_interface_with_spaces():
         "Enabled        Connected      Dedicated        Local Area Connection 3\n"
     )
     assert sysdns.parse_windows_interfaces(text) == ["Local Area Connection 3"]
+
+
+def test_firewall_commands_windows_allow():
+    cmds = sysdns.firewall_commands("win32", "allow")
+    assert cmds and "add" in cmds[0] and "protocol=UDP" in cmds[0]
+    assert "localport=53" in cmds[0]
+
+
+def test_firewall_commands_windows_remove():
+    cmds = sysdns.firewall_commands("win32", "remove")
+    assert cmds and "delete" in cmds[0]
+
+
+def test_firewall_commands_other_platform_empty():
+    assert sysdns.firewall_commands("linux", "allow") == []

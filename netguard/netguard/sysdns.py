@@ -11,10 +11,61 @@ unit-tested on any platform; only run() actually executes anything.
 
 from __future__ import annotations
 
+import socket
 import subprocess
 import sys
 
 LOCAL_IP = "127.0.0.1"
+FW_RULE_NAME = "NetGuard DNS"
+
+
+def local_ip() -> str:
+    """This machine's LAN IP (the one other devices would point their DNS at)."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "127.0.0.1"
+
+
+def firewall_commands(platform: str, action: str) -> list[list[str]]:
+    """Commands to allow/remove inbound UDP 53 so other devices can reach us."""
+    if platform == "win32":
+        if action == "allow":
+            return [[
+                "netsh", "advfirewall", "firewall", "add", "rule",
+                f"name={FW_RULE_NAME}", "dir=in", "action=allow",
+                "protocol=UDP", "localport=53",
+            ]]
+        return [[
+            "netsh", "advfirewall", "firewall", "delete", "rule",
+            f"name={FW_RULE_NAME}",
+        ]]
+    # Linux/macOS firewalls vary; handled as best-effort / documented.
+    return []
+
+
+def allow_dns_through_firewall(platform: str | None = None) -> tuple[bool, str]:
+    platform = platform or sys.platform
+    cmds = firewall_commands(platform, "allow")
+    if not cmds:
+        return True, "No firewall change needed on this platform."
+    for cmd in cmds:
+        ok, msg = _run(cmd)
+        if not ok:
+            hint = " (run as administrator)" if platform == "win32" else ""
+            return False, f"{msg}{hint}"
+    return True, "Firewall now allows devices to use this filter (UDP 53)."
+
+
+def remove_dns_firewall(platform: str | None = None) -> tuple[bool, str]:
+    platform = platform or sys.platform
+    for cmd in firewall_commands(platform, "remove"):
+        _run(cmd)
+    return True, "Firewall rule removed."
 
 
 # --- pure helpers (testable) -----------------------------------------

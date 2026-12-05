@@ -628,6 +628,34 @@ class MainWindow(QMainWindow):
         ))
         layout.addWidget(prot_box)
 
+        # Whole-network filtering via the router.
+        net_box = QGroupBox("Protect the WHOLE network (all devices)")
+        net_layout = QVBoxLayout(net_box)
+        nrow = QHBoxLayout()
+        self.net_enable_btn = QPushButton("📡  Enable network filtering")
+        self.net_enable_btn.setMinimumHeight(40)
+        self.net_enable_btn.setStyleSheet("font-weight: bold;")
+        self.net_disable_btn = QPushButton("Disable")
+        self.net_enable_btn.clicked.connect(self._enable_network)
+        self.net_disable_btn.clicked.connect(self._disable_network)
+        nrow.addWidget(self.net_enable_btn)
+        nrow.addWidget(self.net_disable_btn)
+        nrow.addStretch()
+        net_layout.addLayout(nrow)
+        self.net_status = QLabel("")
+        self.net_status.setWordWrap(True)
+        self.net_status.setStyleSheet("color: #555;")
+        net_layout.addWidget(self.net_status)
+        self.router_hint = QLabel(
+            "To cover every device: this starts the filter on port 53 and opens "
+            "the firewall. Then, in your <b>router</b> admin page, set the "
+            "DHCP / LAN <b>DNS server</b> to this computer's IP (shown above "
+            "after you click), and reconnect the devices."
+        )
+        self.router_hint.setWordWrap(True)
+        net_layout.addWidget(self.router_hint)
+        layout.addWidget(net_box)
+
         io_box = QGroupBox("Backup / transfer settings")
         io_layout = QHBoxLayout(io_box)
         export_btn = QPushButton("Export settings…")
@@ -674,6 +702,26 @@ class MainWindow(QMainWindow):
     def _unprotect_computer(self) -> None:
         ok, msg = self.state.unprotect_computer()
         self.protect_status.setText(("✅ " if ok else "⚠️ ") + msg)
+
+    def _enable_network(self) -> None:
+        ok, msg, ip = self.state.enable_network_filtering()
+        self.port_spin.setValue(self.state.cfg.listen_port)
+        self.host_edit.setText(self.state.cfg.listen_host)
+        self._refresh_tray()
+        if ok:
+            self.net_status.setText(
+                f"✅ {msg}<br><b>In your router, set the DNS server to: "
+                f"<span style='color:#1a7f37;font-size:15px'>{ip}</span></b>  "
+                f"then reconnect devices. Turn off \"Private DNS / Secure DNS\" "
+                f"on the devices too."
+            )
+        else:
+            self.net_status.setText(f"⚠️ {msg}")
+            QMessageBox.warning(self, "Could not enable network filtering", msg)
+
+    def _disable_network(self) -> None:
+        ok, msg = self.state.disable_network_filtering()
+        self.net_status.setText(("✅ " if ok else "⚠️ ") + msg)
 
     def _on_autostart_toggled(self, on: bool) -> None:
         self.state.cfg.autostart_server = on
