@@ -61,6 +61,10 @@ class Config:
     upstream_port: int = 53
     # When True all filtering is paused: every query is allowed (forwarded).
     paused: bool = False
+    # Auto-start the DNS server when the app launches.
+    autostart_server: bool = False
+    # Auto-point this computer's DNS at NetGuard on launch (needs admin/root).
+    auto_protect: bool = False
     # Category key -> enabled globally
     enabled_categories: dict[str, bool] = field(default_factory=dict)
     # Extra base domains the user added, applied in "filter" mode
@@ -87,6 +91,8 @@ class Config:
             upstream=data.get("upstream", "1.1.1.1"),
             upstream_port=int(data.get("upstream_port", 53)),
             paused=bool(data.get("paused", False)),
+            autostart_server=bool(data.get("autostart_server", False)),
+            auto_protect=bool(data.get("auto_protect", False)),
             allowed_client_cidrs=list(
                 data.get("allowed_client_cidrs", DEFAULT_CLIENT_CIDRS)
             ),

@@ -6,6 +6,7 @@ from typing import Optional
 
 from . import discovery
 from .discovery import Device
+from . import sysdns
 from .dns_filter import DNSFilterServer, FilterEngine
 from .schedule import Schedule
 from .storage import Config, DeviceRule, load_config, save_config
@@ -101,3 +102,30 @@ class AppState:
 
     def stop_server(self) -> None:
         self.server.stop()
+
+    # --- one-click protection ---------------------------------------
+    def protect_computer(self) -> tuple[bool, str]:
+        """Ensure the server is up on port 53, then point system DNS at it.
+
+        Returns (ok, message). DNS is only changed if the server is actually
+        listening, so networking is never pointed at a dead resolver.
+        """
+        if self.cfg.listen_port != 53:
+            self.cfg.listen_port = 53
+        if not self.server.is_running:
+            try:
+                self.start_server()
+            except OSError as exc:
+                return False, (
+                    f"Could not bind DNS port 53: {exc}. "
+                    "Run NetGuard as administrator."
+                )
+        ok, msg = sysdns.apply_protection()
+        if not ok:
+            # Leave the server running but report the DNS failure.
+            return False, msg
+        self.save()
+        return True, msg
+
+    def unprotect_computer(self) -> tuple[bool, str]:
+        return sysdns.restore_protection()

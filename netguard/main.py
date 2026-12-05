@@ -26,6 +26,20 @@ def main() -> int:
         # Keep the app alive when the window is closed to the tray.
         app.setQuitOnLastWindowClosed(False)
 
+    # Automatic startup actions, per saved settings.
+    if win.state.cfg.auto_protect:
+        ok, msg = win.state.protect_computer()
+        win.port_spin.setValue(win.state.cfg.listen_port)
+        if hasattr(win, "protect_status"):
+            win.protect_status.setText(("✅ " if ok else "⚠️ ") + msg)
+        win._refresh_tray()
+    elif win.state.cfg.autostart_server:
+        try:
+            win.state.start_server()
+            win._refresh_tray()
+        except OSError:
+            pass
+
     win.show()
     return app.exec()
 

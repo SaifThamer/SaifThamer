@@ -30,9 +30,11 @@ completely — all for a network you administer.
   30 min / hour / 3 hours, painted with QPainter (no extra dependencies), using
   a colour-blind-safe blue/orange pair. Persisted by the daemon like the stats.
 - **Activity** — live query log showing what was allowed or blocked, and counts.
-- **Setup** — configure and start/stop the DNS server; export/import all
-  settings (categories, custom domains, device rules and schedules) as a JSON
-  file for backup or moving to another machine; router guidance.
+- **Setup** — configure and start/stop the DNS server; **one-click "Protect
+  this computer"** that sets port 53, starts the server, points the OS resolver
+  at NetGuard and flushes the DNS cache (with a Restore button and optional
+  auto-apply on launch); export/import all settings (categories, custom domains,
+  device rules and schedules) as a JSON file; router guidance.
 - **System tray** — a shield icon (green = protecting, grey = paused) with a
   menu to open the window, pause/resume all filtering instantly, start/stop the
   DNS server, or quit. Closing the window hides it to the tray; the server keeps

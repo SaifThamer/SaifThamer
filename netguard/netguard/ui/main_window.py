@@ -103,9 +103,15 @@ class MainWindow(QMainWindow):
         self.dev_table.setHorizontalHeaderLabels(
             ["IP", "MAC", "Name / host", "Policy"]
         )
-        self.dev_table.horizontalHeader().setSectionResizeMode(
-            2, QHeaderView.Stretch
-        )
+        header = self.dev_table.horizontalHeader()
+        header.setSectionResizeMode(2, QHeaderView.Stretch)
+        # Make the Policy column wide and the rows tall so the policy
+        # dropdowns are large and easy to read.
+        self.dev_table.setColumnWidth(3, 260)
+        self.dev_table.verticalHeader().setDefaultSectionSize(44)
+        big = self.dev_table.font()
+        big.setPointSize(big.pointSize() + 1)
+        self.dev_table.setFont(big)
         layout.addWidget(self.dev_table)
 
         hint = QLabel(
@@ -138,6 +144,10 @@ class MainWindow(QMainWindow):
             for m in MODES:
                 combo.addItem(MODE_LABELS[m], m)
             combo.setCurrentIndex(MODES.index(mode) if mode in MODES else 1)
+            combo.setMinimumHeight(34)
+            cfont = combo.font()
+            cfont.setPointSize(cfont.pointSize() + 1)
+            combo.setFont(cfont)
             combo.currentIndexChanged.connect(
                 lambda _i, mac=d.mac_key, c=combo: self._on_mode_changed(mac, c)
             )
@@ -516,6 +526,41 @@ class MainWindow(QMainWindow):
         form.addRow(btn_row)
         layout.addWidget(form_box)
 
+        # One-click protection for this computer.
+        prot_box = QGroupBox("Protect this computer (automatic)")
+        prot_layout = QVBoxLayout(prot_box)
+        prot_row = QHBoxLayout()
+        self.protect_btn = QPushButton("🛡  Protect this computer")
+        self.protect_btn.setMinimumHeight(40)
+        self.protect_btn.setStyleSheet("font-weight: bold;")
+        self.unprotect_btn = QPushButton("Restore system DNS")
+        self.protect_btn.clicked.connect(self._protect_computer)
+        self.unprotect_btn.clicked.connect(self._unprotect_computer)
+        prot_row.addWidget(self.protect_btn)
+        prot_row.addWidget(self.unprotect_btn)
+        prot_row.addStretch()
+        prot_layout.addLayout(prot_row)
+        self.protect_status = QLabel("")
+        self.protect_status.setWordWrap(True)
+        self.protect_status.setStyleSheet("color: #555;")
+        prot_layout.addWidget(self.protect_status)
+        self.autostart_check = QCheckBox("Start the DNS server when NetGuard opens")
+        self.autoprotect_check = QCheckBox(
+            "Protect this computer automatically on launch (needs admin)"
+        )
+        self.autostart_check.setChecked(self.state.cfg.autostart_server)
+        self.autoprotect_check.setChecked(self.state.cfg.auto_protect)
+        self.autostart_check.toggled.connect(self._on_autostart_toggled)
+        self.autoprotect_check.toggled.connect(self._on_autoprotect_toggled)
+        prot_layout.addWidget(self.autostart_check)
+        prot_layout.addWidget(self.autoprotect_check)
+        prot_layout.addWidget(QLabel(
+            "This sets your DNS to 127.0.0.1 so lookups pass through NetGuard, "
+            "on port 53, and flushes the DNS cache. Also turn off \"Secure DNS "
+            "/ DNS over HTTPS\" in your browser, or it will bypass filtering."
+        ))
+        layout.addWidget(prot_box)
+
         io_box = QGroupBox("Backup / transfer settings")
         io_layout = QHBoxLayout(io_box)
         export_btn = QPushButton("Export settings…")
@@ -546,6 +591,30 @@ class MainWindow(QMainWindow):
         layout.addWidget(guide)
         layout.addStretch()
         return w
+
+    def _protect_computer(self) -> None:
+        self.protect_status.setText("Applying…")
+        self.protect_status.repaint()
+        ok, msg = self.state.protect_computer()
+        self.port_spin.setValue(self.state.cfg.listen_port)
+        self._refresh_tray()
+        if ok:
+            self.protect_status.setText("✅ Protected. " + msg)
+        else:
+            self.protect_status.setText("⚠️ " + msg)
+            QMessageBox.warning(self, "Could not protect computer", msg)
+
+    def _unprotect_computer(self) -> None:
+        ok, msg = self.state.unprotect_computer()
+        self.protect_status.setText(("✅ " if ok else "⚠️ ") + msg)
+
+    def _on_autostart_toggled(self, on: bool) -> None:
+        self.state.cfg.autostart_server = on
+        self.state.save()
+
+    def _on_autoprotect_toggled(self, on: bool) -> None:
+        self.state.cfg.auto_protect = on
+        self.state.save()
 
     def _start_server(self) -> None:
         self.state.cfg.listen_host = self.host_edit.text().strip() or "0.0.0.0"
