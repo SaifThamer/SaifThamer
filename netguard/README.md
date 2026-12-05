@@ -82,11 +82,26 @@ A Windows `.exe` must be built on Windows. On a Windows PC with Python:
 powershell -ExecutionPolicy Bypass -File scripts\build-exe.ps1
 ```
 
-Output: `dist\NetGuard.exe` (with the app's shield icon). Copy it to any
-Windows PC and double-click (run as Administrator if you use DNS port 53).
+Output: `dist\NetGuard.exe` (with the app's shield icon; it requests admin
+automatically). Copy it to any Windows PC and double-click.
 
 The icon lives in `assets/icon.ico` / `assets/icon.png` and can be
 regenerated with `python scripts/make_icon.py`.
+
+#### Windows installer (setup.exe)
+
+For a proper installer with a Start Menu shortcut, an optional desktop icon
+and an optional "start with Windows" entry, install
+[Inno Setup 6](https://jrsoftware.org/isdl.php) (free), then double-click
+**`build-installer.bat`** (or run `scripts\build-installer.ps1`). It builds the
+exe and compiles `packaging\netguard.iss` into:
+
+```
+dist\NetGuard-Setup.exe
+```
+
+Share that single setup file; running it installs NetGuard like any Windows app
+(uninstaller included).
 
 ### No Windows machine? Let GitHub build it
 
