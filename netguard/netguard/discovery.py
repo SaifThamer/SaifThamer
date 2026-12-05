@@ -25,7 +25,8 @@ class Device:
         return self.mac.lower()
 
 
-_MAC_RE = re.compile(r"([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})")
+# Match MACs with ':' (Linux/macOS) or '-' (Windows `arp -a`) separators.
+_MAC_RE = re.compile(r"([0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5})")
 
 
 def _reverse_lookup(ip: str) -> str:
@@ -38,16 +39,18 @@ def _reverse_lookup(ip: str) -> str:
 def parse_neigh_output(text: str) -> list[Device]:
     """Parse the output of `ip neigh` or `arp -a` into devices.
 
-    Handles both formats:
-      ip neigh:  192.168.1.10 dev wlan0 lladdr aa:bb:cc:dd:ee:ff REACHABLE
-      arp -a:    host (192.168.1.10) at aa:bb:cc:dd:ee:ff [ether] on wlan0
+    Handles these formats:
+      ip neigh:       192.168.1.10 dev wlan0 lladdr aa:bb:cc:dd:ee:ff REACHABLE
+      arp -a (unix):  host (192.168.1.10) at aa:bb:cc:dd:ee:ff [ether] on wlan0
+      arp -a (win):   192.168.1.10          aa-bb-cc-dd-ee-ff     dynamic
     """
     devices: dict[str, Device] = {}
     for line in text.splitlines():
         mac_match = _MAC_RE.search(line)
         if not mac_match:
             continue
-        mac = mac_match.group(1).lower()
+        # Normalize Windows hyphen MACs to the ':' form used everywhere else.
+        mac = mac_match.group(1).lower().replace("-", ":")
         if mac in ("00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"):
             continue
         ip = ""

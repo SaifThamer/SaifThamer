@@ -106,3 +106,18 @@ def test_device_blocked_domain_roundtrip():
     cfg = Config(device_rules={"aa": DeviceRule(blocked_domains=["x.com", "y.com"])})
     back = Config.from_dict(cfg.to_dict())
     assert back.device_rules["aa"].blocked_domains == ["x.com", "y.com"]
+
+
+def test_parse_windows_arp():
+    # Windows `arp -a` uses hyphen-separated MACs and an interface header.
+    text = (
+        "Interface: 192.168.1.10 --- 0x5\n"
+        "  Internet Address      Physical Address      Type\n"
+        "  192.168.1.1           a0-b1-c2-d3-e4-f5     dynamic\n"
+        "  192.168.1.77          aa-bb-cc-dd-ee-03     dynamic\n"
+        "  192.168.1.255         ff-ff-ff-ff-ff-ff     static\n"
+    )
+    devs = {d.ip: d.mac for d in discovery.parse_neigh_output(text)}
+    assert devs["192.168.1.1"] == "a0:b1:c2:d3:e4:f5"   # normalized to colons
+    assert devs["192.168.1.77"] == "aa:bb:cc:dd:ee:03"
+    assert "255.255.255.255" not in devs                 # broadcast skipped
