@@ -51,6 +51,9 @@ class DeviceRule:
 
     name: str = ""
     mode: str = "filter"
+    # Domains blocked for THIS device only (regardless of mode, except a
+    # whole-device block which blocks everything anyway).
+    blocked_domains: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -101,7 +104,9 @@ class Config:
         )
         for mac, rule in data.get("device_rules", {}).items():
             cfg.device_rules[mac.lower()] = DeviceRule(
-                name=rule.get("name", ""), mode=rule.get("mode", "filter")
+                name=rule.get("name", ""),
+                mode=rule.get("mode", "filter"),
+                blocked_domains=list(rule.get("blocked_domains", [])),
             )
         cfg.schedules = [
             Schedule.from_dict(s) for s in data.get("schedules", [])

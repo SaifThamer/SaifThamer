@@ -17,6 +17,10 @@ completely — all for a network you administer.
   - *Allow* — no filtering
   - *Filter* — apply the enabled categories + your custom blocklist
   - *Block* — refuse all DNS lookups (no internet via DNS)
+
+  Also **block a specific site for one device only** ("Block a site for this
+  device…"): the chosen domain is blocked for that device while every other
+  device can still reach it.
 - **Filtering** — toggle categories and manage a custom blocked-domain list.
 - **Schedules** — time-window blocking: pick days + start/end time to block a
   specific device or chosen categories only during those hours (e.g. bedtime

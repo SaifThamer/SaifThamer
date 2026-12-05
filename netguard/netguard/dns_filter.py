@@ -102,6 +102,15 @@ class FilterEngine:
         if self.cfg.paused:
             return "allow", "paused"
         active = self._active_schedules()
+        # Per-device domain blocks apply whatever the mode (except full block,
+        # handled below): block this one device from this one site.
+        mac = self._resolve_mac(client_ip)
+        if mac is not None:
+            rule = self.cfg.device_rules.get(mac.lower())
+            if rule and rule.blocked_domains and blocklists.is_blocked_by(
+                qname, set(rule.blocked_domains)
+            ):
+                return "block", "device-site"
         mode = self._device_mode(client_ip, active)
         if mode == "block":
             reason = "device-blocked"

@@ -114,9 +114,18 @@ class MainWindow(QMainWindow):
         self.dev_table.setFont(big)
         layout.addWidget(self.dev_table)
 
+        act_row = QHBoxLayout()
+        self.block_site_btn = QPushButton("Block a site for this device…")
+        self.block_site_btn.clicked.connect(self._block_site_for_device)
+        act_row.addWidget(self.block_site_btn)
+        act_row.addStretch()
+        layout.addLayout(act_row)
+
         hint = QLabel(
             "Policies take effect for devices that use this computer as their "
-            "DNS server. See the Setup tab to point your router there."
+            "DNS server. See the Setup tab to point your router there. "
+            "\"Block a site for this device\" blocks a domain for the selected "
+            "device only — other devices are unaffected."
         )
         hint.setWordWrap(True)
         hint.setStyleSheet("color: gray;")
@@ -156,6 +165,24 @@ class MainWindow(QMainWindow):
     def _on_mode_changed(self, mac: str, combo: QComboBox) -> None:
         self.state.set_device_mode(mac, combo.currentData())
         self.state.save()
+
+    def _block_site_for_device(self) -> None:
+        row = self.dev_table.currentRow()
+        if row < 0:
+            QMessageBox.information(
+                self, "No device selected",
+                "Select a device row first, then choose this.",
+            )
+            return
+        mac_item = self.dev_table.item(row, 1)
+        name_item = self.dev_table.item(row, 2)
+        if not mac_item:
+            return
+        mac = mac_item.text()
+        name = (name_item.text() if name_item else "") or mac
+        dlg = DeviceSitesDialog(self.state, mac, name, self)
+        dlg.exec()
+        self.refresh_devices()
 
     # -------------------------------------------------------------- Filtering
     def _filtering_tab(self) -> QWidget:
@@ -725,6 +752,60 @@ class MainWindow(QMainWindow):
             return
         self.state.stop_server()
         super().closeEvent(event)
+
+
+class DeviceSitesDialog(QDialog):
+    """Manage the list of domains blocked for one specific device."""
+
+    def __init__(self, state: AppState, mac: str, name: str, parent=None):
+        super().__init__(parent)
+        self.state = state
+        self.mac = mac
+        self.setWindowTitle(f"Blocked sites — {name}")
+        self.resize(420, 360)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(
+            f"Domains blocked for <b>{name}</b> only "
+            f"({mac}).<br>Other devices can still reach them."
+        ))
+        self.list = QListWidget()
+        self.list.addItems(self.state.device_blocked_domains(mac))
+        layout.addWidget(self.list)
+
+        row = QHBoxLayout()
+        add_btn = QPushButton("Add site…")
+        del_btn = QPushButton("Remove selected")
+        add_btn.clicked.connect(self._add)
+        del_btn.clicked.connect(self._remove)
+        row.addWidget(add_btn)
+        row.addWidget(del_btn)
+        row.addStretch()
+        layout.addLayout(row)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(self.reject)
+        buttons.accepted.connect(self.accept)
+        layout.addWidget(buttons)
+
+    def _reload(self) -> None:
+        self.list.clear()
+        self.list.addItems(self.state.device_blocked_domains(self.mac))
+
+    def _add(self) -> None:
+        text, ok = QInputDialog.getText(
+            self, "Block a site", "Domain to block (e.g. facebook.com):"
+        )
+        if ok and text.strip():
+            self.state.add_device_blocked_domain(self.mac, text)
+            self.state.save()
+            self._reload()
+
+    def _remove(self) -> None:
+        item = self.list.currentItem()
+        if item:
+            self.state.remove_device_blocked_domain(self.mac, item.text())
+            self.state.save()
+            self._reload()
 
 
 class ScheduleDialog(QDialog):

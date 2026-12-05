@@ -82,3 +82,27 @@ def test_parse_arp_a():
     devs = discovery.parse_neigh_output(text)
     assert devs[0].ip == "192.168.1.1"
     assert devs[0].mac == "a0:b1:c2:d3:e4:f5"
+
+
+def test_device_specific_domain_block():
+    from netguard.dns_filter import FilterEngine
+    from netguard.storage import Config, DeviceRule
+    cfg = Config(device_rules={
+        "aa:bb:cc:dd:ee:01": DeviceRule(name="Kid", blocked_domains=["facebook.com"]),
+    })
+    mac_map = {"10.0.0.1": "aa:bb:cc:dd:ee:01", "10.0.0.2": "bb:bb:bb:bb:bb:bb"}
+    eng = FilterEngine(cfg, lambda ip: mac_map.get(ip))
+    # Blocked for the targeted device (and its subdomains)...
+    assert eng.decide("10.0.0.1", "facebook.com") == ("block", "device-site")
+    assert eng.decide("10.0.0.1", "www.facebook.com")[0] == "block"
+    # ...but allowed for every other device.
+    assert eng.decide("10.0.0.2", "facebook.com")[0] == "allow"
+    # Other domains for the targeted device are unaffected.
+    assert eng.decide("10.0.0.1", "example.com")[0] == "allow"
+
+
+def test_device_blocked_domain_roundtrip():
+    from netguard.storage import Config, DeviceRule
+    cfg = Config(device_rules={"aa": DeviceRule(blocked_domains=["x.com", "y.com"])})
+    back = Config.from_dict(cfg.to_dict())
+    assert back.device_rules["aa"].blocked_domains == ["x.com", "y.com"]

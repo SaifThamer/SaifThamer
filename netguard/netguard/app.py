@@ -50,6 +50,25 @@ class AppState:
             rule.name = name
         self.cfg.device_rules[mac] = rule
 
+    def add_device_blocked_domain(self, mac: str, domain: str) -> None:
+        mac = mac.lower()
+        domain = domain.strip().lower().rstrip(".")
+        if not domain:
+            return
+        rule = self.cfg.device_rules.get(mac) or DeviceRule()
+        if domain not in rule.blocked_domains:
+            rule.blocked_domains.append(domain)
+        self.cfg.device_rules[mac] = rule
+
+    def remove_device_blocked_domain(self, mac: str, domain: str) -> None:
+        rule = self.cfg.device_rules.get(mac.lower())
+        if rule and domain in rule.blocked_domains:
+            rule.blocked_domains.remove(domain)
+
+    def device_blocked_domains(self, mac: str) -> list[str]:
+        rule = self.cfg.device_rules.get(mac.lower())
+        return list(rule.blocked_domains) if rule else []
+
     def set_category(self, key: str, enabled: bool) -> None:
         self.cfg.enabled_categories[key] = enabled
 
