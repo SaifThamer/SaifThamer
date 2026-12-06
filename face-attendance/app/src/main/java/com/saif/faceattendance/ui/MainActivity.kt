@@ -40,18 +40,26 @@ class MainActivity : AppCompatActivity() {
         binding.checkInButton.setOnClickListener { startAttendance(AttendanceType.IN) }
         binding.checkOutButton.setOnClickListener { startAttendance(AttendanceType.OUT) }
         binding.addEmployeeButton.setOnClickListener {
-            startActivity(Intent(this, AddEmployeeActivity::class.java))
+            AdminAuth.requireAdmin(this) {
+                startActivity(Intent(this, AddEmployeeActivity::class.java))
+            }
         }
         binding.employeesButton.setOnClickListener {
-            startActivity(Intent(this, EmployeesActivity::class.java))
+            AdminAuth.requireAdmin(this) {
+                startActivity(Intent(this, EmployeesActivity::class.java))
+            }
         }
         binding.logButton.setOnClickListener {
-            startActivity(Intent(this, AttendanceLogActivity::class.java))
+            AdminAuth.requireAdmin(this) {
+                startActivity(Intent(this, AttendanceLogActivity::class.java))
+            }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        // Back on the shared home screen: management screens need the PIN again.
+        AdminAuth.lock()
         refreshStats()
         clockJob = lifecycleScope.launch {
             while (isActive) {
@@ -96,7 +104,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
         if (item.itemId == R.id.action_settings) {
-            showSettings()
+            AdminAuth.requireAdmin(this) { showSettings() }
             true
         } else super.onOptionsItemSelected(item)
 
@@ -106,7 +114,7 @@ class MainActivity : AppCompatActivity() {
         view.thresholdSlider.value = (settings.matchThreshold * 100).roundToInt().toFloat()
             .coerceIn(view.thresholdSlider.valueFrom, view.thresholdSlider.valueTo)
         view.blinkSwitch.isChecked = settings.requireBlink
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.settings)
             .setView(view.root)
             .setPositiveButton(R.string.save) { _, _ ->
@@ -119,5 +127,11 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+        // Settings is opened from the home screen, so lock again once it is closed.
+        dialog.setOnDismissListener { AdminAuth.lock() }
+        view.changePinButton.setOnClickListener {
+            AdminAuth.changePin(this) // still unlocked here: goes straight to the new PIN
+            dialog.dismiss()
+        }
     }
 }

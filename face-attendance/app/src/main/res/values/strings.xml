@@ -79,4 +79,19 @@
     <string name="not_checked_in">لا يوجد تسجيل حضور لك اليوم، سجّل الحضور أولاً</string>
     <string name="checked_in_at">تم تسجيل الحضور الساعة %1$s</string>
     <string name="checked_out_at">تم تسجيل الانصراف الساعة %1$s</string>
+
+    <!-- Admin PIN -->
+    <string name="pin_enter_title">أدخل رمز المدير</string>
+    <string name="pin_create_title">إنشاء رمز المدير (PIN)</string>
+    <string name="pin_new_title">رمز المدير الجديد</string>
+    <string name="pin_create_message">هذا الرمز يحمي شاشات الإدارة (الموظفون، السجل، الإعدادات). احفظه جيداً، فلا يمكن استرجاعه إلا بمسح بيانات التطبيق.</string>
+    <string name="pin_hint">رمز PIN (أرقام فقط)</string>
+    <string name="pin_confirm_hint">تأكيد الرمز</string>
+    <string name="pin_unlock">دخول</string>
+    <string name="pin_wrong">رمز غير صحيح، المحاولات المتبقية: %1$d</string>
+    <string name="pin_too_short">يجب ألا يقل الرمز عن %1$d أرقام</string>
+    <string name="pin_mismatch">الرمزان غير متطابقين</string>
+    <string name="pin_changed">تم تغيير رمز المدير</string>
+    <string name="pin_locked_out">محاولات خاطئة كثيرة، حاول بعد %1$d ثانية</string>
+    <string name="change_pin">تغيير رمز المدير</string>
 </resources>
