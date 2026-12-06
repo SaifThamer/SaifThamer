@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">حضور بالوجه</string>
+
+    <!-- Main -->
+    <string name="check_in">تسجيل حضور</string>
+    <string name="check_out">تسجيل انصراف</string>
+    <string name="add_employee">إضافة موظف</string>
+    <string name="employees">الموظفون</string>
+    <string name="attendance_log">سجل الحضور</string>
+    <string name="settings">الإعدادات</string>
+    <string name="stat_employees">الموظفون</string>
+    <string name="stat_present">حاضر اليوم</string>
+    <string name="stat_absent">لم يحضر</string>
+    <string name="no_employees_yet">لا يوجد موظفون مسجلون بعد. أضف موظفاً أولاً.</string>
+    <string name="management">الإدارة</string>
+
+    <!-- Settings -->
+    <string name="threshold_title">درجة التطابق المطلوبة (%)</string>
+    <string name="threshold_hint">قيمة أعلى = أمان أكثر لكن قد يتطلب محاولات أكثر. الافتراضي 70.</string>
+    <string name="require_blink">طلب رمش العين (حماية من استخدام صورة مطبوعة)</string>
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="reset_defaults">الافتراضي</string>
+
+    <!-- Add employee -->
+    <string name="employee_name">اسم الموظف</string>
+    <string name="employee_code">الرقم الوظيفي</string>
+    <string name="department">القسم</string>
+    <string name="phone">رقم الهاتف</string>
+    <string name="face_photo">بصمة الوجه</string>
+    <string name="capture_face">التقاط بصمة الوجه</string>
+    <string name="recapture_face">إعادة الالتقاط</string>
+    <string name="face_not_captured">لم يتم التقاط الوجه بعد</string>
+    <string name="face_captured">تم التقاط بصمة الوجه ✓</string>
+    <string name="save_employee">حفظ الموظف</string>
+    <string name="error_required">هذا الحقل مطلوب</string>
+    <string name="error_no_face">يجب التقاط بصمة الوجه قبل الحفظ</string>
+    <string name="error_code_exists">هذا الرقم الوظيفي مستخدم مسبقاً</string>
+    <string name="employee_saved">تم حفظ الموظف %1$s بنجاح</string>
+
+    <!-- Employees list -->
+    <string name="employees_count">الموظفون (%1$d)</string>
+    <string name="delete_employee">حذف موظف</string>
+    <string name="delete_employee_confirm">هل تريد حذف %1$s وكل سجلات حضوره؟</string>
+    <string name="delete">حذف</string>
+
+    <!-- Log -->
+    <string name="no_records">لا توجد سجلات في هذا اليوم</string>
+    <string name="log_summary">حضور: %1$d  •  انصراف: %2$d</string>
+    <string name="export">تصدير / مشاركة</string>
+    <string name="type_in">حضور</string>
+    <string name="type_out">انصراف</string>
+    <string name="match_percent">تطابق %1$d%%</string>
+    <string name="previous_day">اليوم السابق</string>
+    <string name="next_day">اليوم التالي</string>
+
+    <!-- Face capture -->
+    <string name="title_enroll">تسجيل بصمة الوجه</string>
+    <string name="close">إغلاق</string>
+    <string name="switch_camera">تبديل الكاميرا</string>
+    <string name="done">تم</string>
+    <string name="status_starting">جاري تشغيل الكاميرا…</string>
+    <string name="status_no_face">ضع وجهك داخل الإطار</string>
+    <string name="status_multiple_faces">يوجد أكثر من وجه، يجب أن يظهر شخص واحد فقط</string>
+    <string name="status_move_closer">اقترب من الكاميرا</string>
+    <string name="status_look_straight">انظر مباشرة إلى الكاميرا</string>
+    <string name="status_recognizing">جاري التعرف على الوجه…</string>
+    <string name="status_unknown">الوجه غير مسجل في النظام</string>
+    <string name="status_blink">تم التعرف عليك، رمش بعينيك للتأكيد</string>
+    <string name="status_capturing">جاري الالتقاط %1$d من %2$d… لا تتحرك</string>
+    <string name="status_hold_still">الصور غير متطابقة، ثبّت رأسك وحاول مجدداً</string>
+    <string name="camera_error">تعذر تشغيل الكاميرا</string>
+    <string name="camera_permission_needed">يحتاج التطبيق إذن الكاميرا للتعرف على الوجه.</string>
+    <string name="model_load_failed">تعذر تحميل نموذج التعرف على الوجه: %1$s</string>
+    <string name="face_already_registered">هذا الوجه مسجل مسبقاً للموظف: %1$s</string>
+    <string name="already_checked_in">تم تسجيل حضورك اليوم مسبقاً الساعة %1$s</string>
+    <string name="already_checked_out">تم تسجيل انصرافك مسبقاً الساعة %1$s</string>
+    <string name="not_checked_in">لا يوجد تسجيل حضور لك اليوم، سجّل الحضور أولاً</string>
+    <string name="checked_in_at">تم تسجيل الحضور الساعة %1$s</string>
+    <string name="checked_out_at">تم تسجيل الانصراف الساعة %1$s</string>
+</resources>
