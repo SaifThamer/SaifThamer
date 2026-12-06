@@ -19,7 +19,7 @@
             android:contentDescription="@string/face_photo"
             android:padding="2dp"
             android:scaleType="centerCrop"
-            android:src="@drawable/ic_face"
+            android:src="@drawable/ic_face" />
 
         <TextView
             android:id="@+id/faceStatus"
