@@ -332,7 +332,7 @@ function loadModels() {
   })().catch(e => { console.error(e); $('#loading').textContent = 'تعذر تحميل نموذج الوجه'; modelsReady = null; throw e; });
   return modelsReady;
 }
-const detOpts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+const detOpts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 });
 
 const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return Math.sqrt(s); };
 const similarity = (a, b) => Math.max(0, 1 - dist(a, b));
@@ -365,7 +365,15 @@ const cam = { running: false, stream: null, mode: null, type: null, st: null, au
 function resetTrack() {
   const st = cam.st;
   st.cand = null; st.hits = 0; st.sim = 0; st.confirmed = null; st.closedSeen = false; st.unknown = 0;
+  st.earMax = 0; st.missSince = 0;
   if (st.samples.length) { st.samples = []; st.photo = null; setProgress(0); }
+}
+// The detector sometimes misses a face for a frame or two: only start over when
+// the face has really been gone (or crowded) for a moment.
+function faceLost(msg, bad) {
+  const st = cam.st;
+  if (!st.missSince) st.missSince = Date.now();
+  if (Date.now() - st.missSince > 1200) { resetTrack(); setStatus(msg, bad); }
 }
 function setStatus(msg, bad) {
   if (msg === cam.lastStatus) return;
@@ -385,7 +393,7 @@ const ovObserver = new ResizeObserver(() => { if (!$('#cam').hidden) drawOverlay
 ovObserver.observe($('#ov'));
 
 async function openCamera(mode, type) {
-  Object.assign(cam, { mode, type, lastStatus: '', st: { samples: [], photo: null, last: 0 } });
+  Object.assign(cam, { mode, type, lastStatus: '', startedAt: 0, tipShown: false, st: { samples: [], photo: null, last: 0 } });
   resetTrack();
   $('#cam').hidden = false; $('#result').hidden = true;
   $('#camTitle').textContent = mode === 'enroll' ? 'تسجيل بصمة الوجه' : type === 'IN' ? 'تسجيل حضور' : 'تسجيل انصراف';
@@ -405,6 +413,8 @@ async function openCamera(mode, type) {
   video.srcObject = cam.stream;
   await video.play().catch(() => {});
   cam.running = true;
+  cam.startedAt = Date.now();
+  setStatus('ضع وجهك داخل الإطار');
   loop();
 }
 function closeCamera() {
@@ -428,17 +438,28 @@ async function loop() {
 }
 async function tick() {
   if (video.readyState < 2) return;
+  if (cam.mode === 'enroll' && Date.now() - cam.startedAt > 20000 && !cam.st.samples.length && !cam.tipShown) {
+    cam.tipShown = true;
+    toast('نصيحة: اجلس في مكان جيد الإضاءة، وانظر مباشرة للكاميرا، واجعل وجهك داخل الإطار.');
+  }
   const st = cam.st;
   const needDesc = !(cam.mode === 'attend' && st.confirmed);
   const task = faceapi.detectAllFaces(video, detOpts()).withFaceLandmarks();
   const res = needDesc ? await task.withFaceDescriptors() : await task;
   if (!cam.running) return;
-  if (!res.length) { resetTrack(); return setStatus('ضع وجهك داخل الإطار'); }
-  if (res.length > 1) { resetTrack(); return setStatus('يوجد أكثر من وجه، يجب أن يظهر شخص واحد فقط', true); }
-  const r = res[0], box = r.detection.box;
-  if (box.width < video.videoWidth * 0.18) return setStatus('اقترب من الكاميرا');
-  if (Math.abs(yaw(r.landmarks)) > 0.3) return setStatus('انظر مباشرة إلى الكاميرا');
-  const closed = eyeOpenness(r.landmarks) < 0.2;
+  if (!res.length) return faceLost('ضع وجهك داخل الإطار');
+  // With several faces, use the largest one (the person standing in front of the camera).
+  const r = res.reduce((a, b) => (b.detection.box.area > a.detection.box.area ? b : a));
+  const box = r.detection.box;
+  if (res.length > 1 && res.some(o => o !== r && o.detection.box.area > box.area * 0.6))
+    return faceLost('يوجد أكثر من وجه، يجب أن يظهر شخص واحد فقط', true);
+  st.missSince = 0;
+  if (box.width < video.videoWidth * 0.1) return setStatus('اقترب من الكاميرا');
+  if (Math.abs(yaw(r.landmarks)) > 0.35) return setStatus('انظر مباشرة إلى الكاميرا');
+  // Eyes count as closed relative to this person's own open-eye level (works for all eye shapes).
+  const ear = eyeOpenness(r.landmarks);
+  st.earMax = Math.max(st.earMax * 0.995, ear);
+  const closed = st.earMax > 0 && ear < st.earMax * 0.65;
   if (cam.mode === 'enroll') enrollStep(r, closed); else attendStep(r, closed);
 }
 
@@ -454,7 +475,8 @@ function cropPhoto(box) {
 
 function enrollStep(r, closed) {
   const st = cam.st;
-  if (closed || Date.now() - st.last < 350) return;
+  if (Date.now() - st.last < 300) return;
+  if (closed) return setStatus('افتح عينيك وانظر إلى الكاميرا');
   st.last = Date.now();
   const desc = Array.from(r.descriptor);
   if (!st.samples.length) {
@@ -469,15 +491,21 @@ function enrollStep(r, closed) {
   setProgress(st.samples.length);
   setStatus(`جاري الالتقاط ${st.samples.length} من ${ENROLL_SAMPLES}… لا تتحرك`);
   if (st.samples.length < ENROLL_SAMPLES) return;
-  const mean = desc.map((_, i) => st.samples.reduce((s, d) => s + d[i], 0) / st.samples.length);
-  if (st.samples.some(d => dist(d, mean) > 0.35)) {
+  const avg = list => list[0].map((_, i) => list.reduce((s, d) => s + d[i], 0) / list.length);
+  // Drop an odd sample (blur, movement) instead of starting over; restart only if most disagree.
+  let mean = avg(st.samples);
+  const good = st.samples.filter(d => dist(d, mean) <= 0.45);
+  if (good.length < 3) {
     st.samples = []; setProgress(0);
     return setStatus('الصور غير متطابقة، ثبّت رأسك وحاول مجدداً', true);
   }
+  mean = avg(good);
   beep(true);
   const photo = st.photo;
   closeCamera();
   setAddFace({ desc: mean, photo });
+  toast('تم التقاط الوجه ✓ أكمل البيانات ثم اضغط «حفظ الموظف»');
+  setTimeout(() => $('#iName').focus(), 100);
 }
 
 function attendStep(r, closed) {
