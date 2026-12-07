@@ -1,0 +1,38 @@
+name: Face Attendance Android APK
+
+on:
+  push:
+    paths:
+      - "face-attendance/**"
+      - ".github/workflows/face-attendance-android.yml"
+  pull_request:
+    paths:
+      - "face-attendance/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: face-attendance
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APKs
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: face-attendance-apk
+          path: |
+            face-attendance/app/build/outputs/apk/debug/app-debug.apk
+            face-attendance/app/build/outputs/apk/release/app-release.apk
