@@ -1,0 +1,6 @@
+dist/
+build/
+*.spec
+packaging/Arabic.isl
+packaging/basma.png
+__pycache__/
