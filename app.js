@@ -17,7 +17,11 @@ const store = {
 };
 let employees = store.load('employees', []);   // {id,name,code,dept,phone,photo,desc:number[128],created}
 let records = store.load('records', []);       // {id,empId,type:'IN'|'OUT',ts,sim}
-const settings = Object.assign({ threshold: 55, blink: true, pinHash: null, pinSalt: null }, store.load('settings', {}));
+const settings = Object.assign({
+  threshold: 55, blink: true, pinHash: null, pinSalt: null,
+  // Official working hours. Days: 0 = Sunday … 6 = Saturday (default Sunday–Thursday).
+  workStart: '08:00', workEnd: '16:00', grace: 10, workDays: [0, 1, 2, 3, 4],
+}, store.load('settings', {}));
 const saveEmployees = () => store.save('employees', employees);
 const saveRecords = () => store.save('records', records);
 const saveSettings = () => store.save('settings', settings);
@@ -35,6 +39,32 @@ function dayRange(ts = Date.now()) {
 }
 const isoLocal = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 const dateKey = ts => isoLocal(ts).slice(0, 10);
+const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+// Clock time "HH:MM" on the same day as ts.
+function atTime(ts, hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const d = new Date(ts); d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+const isWorkDay = ts => settings.workDays.includes(new Date(ts).getDay());
+function fmtMin(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  const mm = m === 1 ? 'دقيقة واحدة' : m === 2 ? 'دقيقتان' : m <= 10 ? `${m} دقائق` : `${m} دقيقة`;
+  const hh = h === 1 ? 'ساعة' : h === 2 ? 'ساعتان' : h <= 10 ? `${h} ساعات` : `${h} ساعة`;
+  return h && m ? `${hh} و${mm}` : h ? hh : mm;
+}
+const fmtHHMM = hhmm => fmtTime.format(atTime(Date.now(), hhmm));
+/** Lateness (check-in) or early leave (check-out) in minutes, by the official hours. */
+function punctuality(type, ts, firstInToday) {
+  if (!isWorkDay(ts)) return { offDay: true };
+  if (type === 'IN') {
+    if (!firstInToday) return {};
+    const late = Math.floor((ts - atTime(ts, settings.workStart)) / 60000);
+    return late > settings.grace ? { late } : {};
+  }
+  const early = Math.ceil((atTime(ts, settings.workEnd) - ts) / 60000);
+  return early > 0 ? { early } : {};
+}
 
 // ------------------------------------------------------------------- toast
 let toastTimer;
@@ -162,7 +192,12 @@ function renderHome() {
   const present = new Set(records.filter(r => r.type === 'IN' && r.ts >= s && r.ts < e).map(r => r.empId)).size;
   $('#sEmp').textContent = employees.length;
   $('#sIn').textContent = present;
-  $('#sAbs').textContent = Math.max(0, employees.length - present);
+  const todays = records.filter(r => r.ts >= s && r.ts < e);
+  $('#sLate').textContent = todays.filter(r => r.late).length;
+  $('#sAbs').textContent = isWorkDay(Date.now()) ? Math.max(0, employees.length - present) : '—';
+  $('#hours').textContent = isWorkDay(Date.now())
+    ? `الدوام الرسمي: ${fmtHHMM(settings.workStart)} – ${fmtHHMM(settings.workEnd)}`
+    : 'اليوم عطلة رسمية';
 }
 function tickClock() {
   const now = Date.now();
@@ -189,15 +224,33 @@ function openSettings() {
     <p>قيمة أعلى = أمان أكثر لكن قد يتطلب محاولات أكثر. الافتراضي 55%.</p>
     <label class="check"><input type="checkbox" id="blk" ${settings.blink ? 'checked' : ''}>طلب رمش العين (حماية من الصور المطبوعة)</label>
     <div class="acts"><button class="btn pri" data-save>حفظ</button><button class="btn" data-pin>تغيير رمز المدير</button><button class="btn" data-no>إلغاء</button></div>
+    <h3 style="margin-top:20px;font-size:16px">أوقات الدوام الرسمي</h3>
+    <div class="two"><label class="field"><span>بداية الدوام</span><input type="time" id="wS" value="${settings.workStart}"></label>
+    <label class="field"><span>نهاية الدوام</span><input type="time" id="wE" value="${settings.workEnd}"></label></div>
+    <label class="field"><span>فترة السماح قبل احتساب التأخير (دقائق)</span><input type="number" id="wG" min="0" max="120" inputmode="numeric" value="${settings.grace}"></label>
+    <span class="lbl">أيام الدوام</span>
+    <div class="days">${DAY_NAMES.map((n, i) => `<label><input type="checkbox" value="${i}" ${settings.workDays.includes(i) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+    <small id="wErr" style="color:var(--bad)"></small>
+    <div class="acts"><button class="btn pri" data-save2>حفظ</button></div>
     <h3 style="margin-top:20px;font-size:16px">النسخ الاحتياطي</h3>
     <p>البيانات محفوظة في هذا المتصفح فقط. صدّر نسخة احتياطية لنقلها لجهاز آخر.</p>
     <div class="acts" style="margin-top:6px"><button class="btn" data-exp>تصدير نسخة</button><button class="btn" data-imp>استيراد نسخة</button>
     <input type="file" accept=".json,application/json" hidden></div>`);
   m.q('#thr').oninput = e => { m.q('#thrV').textContent = e.target.value + '%'; };
   m.q('[data-save]').onclick = () => {
+    const wS = m.q('#wS').value, wE = m.q('#wE').value, wG = Math.round(+m.q('#wG').value);
+    const days = [...m.el.querySelectorAll('.days input:checked')].map(i => +i.value);
+    let err = '';
+    if (!/^\d\d:\d\d$/.test(wS) || !/^\d\d:\d\d$/.test(wE)) err = 'أدخل بداية ونهاية الدوام';
+    else if (wE <= wS) err = 'يجب أن تكون نهاية الدوام بعد بدايته';
+    else if (!(wG >= 0 && wG <= 120)) err = 'فترة السماح يجب أن تكون بين 0 و 120 دقيقة';
+    else if (!days.length) err = 'اختر يوم دوام واحداً على الأقل';
+    if (err) { m.q('#wErr').textContent = err; return; }
     settings.threshold = +m.q('#thr').value; settings.blink = m.q('#blk').checked;
-    saveSettings(); m.close(); toast('تم حفظ الإعدادات');
+    Object.assign(settings, { workStart: wS, workEnd: wE, grace: wG, workDays: days });
+    saveSettings(); m.close(); renderHome(); toast('تم حفظ الإعدادات');
   };
+  m.q('[data-save2]').onclick = () => m.q('[data-save]').click();
   m.q('[data-no]').onclick = m.close;
   m.q('[data-pin]').onclick = () => { m.close(); createPin('رمز المدير الجديد', () => toast('تم تغيير رمز المدير')); };
   m.q('[data-exp]').onclick = () => download(`face-attendance-backup-${dateKey(Date.now())}.json`,
@@ -294,10 +347,13 @@ function renderLog() {
   $('#dPick').textContent = fmtDate.format(logDay);
   const list = dayRecords().sort((a, b) => b.ts - a.ts);
   const ins = list.filter(r => r.type === 'IN').length;
-  $('#logSum').textContent = `حضور: ${ins}  •  انصراف: ${list.length - ins}`;
+  const lates = list.filter(r => r.late).length, earlies = list.filter(r => r.early).length;
+  $('#logSum').textContent = `حضور: ${ins}  •  انصراف: ${list.length - ins}  •  متأخر: ${lates}  •  انصراف مبكر: ${earlies}`
+    + (isWorkDay(logDay) ? '' : '  •  عطلة');
   $('#logList').innerHTML = list.length ? list.map(r => `
     <div class="row"><span class="badge ${r.type}">${r.type === 'IN' ? 'حضور' : 'انصراف'}</span>
-      <div class="tx"><b>${esc(r.emp.name)}</b><span>${esc(r.emp.code)}</span></div>
+      <div class="tx"><b>${esc(r.emp.name)}</b><span>${esc(r.emp.code)}</span>
+        ${r.late ? `<em class="flag">متأخر ${fmtMin(r.late)}</em>` : ''}${r.early ? `<em class="flag">انصراف مبكر ${fmtMin(r.early)}</em>` : ''}${r.offDay ? '<em class="flag off">يوم عطلة</em>' : ''}</div>
       <div class="tm"><b>${fmtTime.format(r.ts)}</b><span>تطابق ${Math.round(r.sim * 100)}%</span></div>
     </div>`).join('') : '<div class="empty">لا توجد سجلات في هذا اليوم</div>';
 }
@@ -310,8 +366,9 @@ $('#csvBtn').onclick = () => {
   const list = dayRecords().sort((a, b) => a.ts - b.ts);
   if (!list.length) return toast('لا توجد سجلات في هذا اليوم');
   const q = s => '"' + String(s).replace(/"/g, '""') + '"';
-  const rows = [['الاسم', 'الرقم الوظيفي', 'القسم', 'النوع', 'الوقت', 'نسبة التطابق']]
-    .concat(list.map(r => [r.emp.name, r.emp.code, r.emp.dept || '', r.type === 'IN' ? 'حضور' : 'انصراف', isoLocal(r.ts), Math.round(r.sim * 100) + '%']));
+  const rows = [['الاسم', 'الرقم الوظيفي', 'القسم', 'النوع', 'الوقت', 'التأخير (دقيقة)', 'الانصراف المبكر (دقيقة)', 'ملاحظة', 'نسبة التطابق']]
+    .concat(list.map(r => [r.emp.name, r.emp.code, r.emp.dept || '', r.type === 'IN' ? 'حضور' : 'انصراف', isoLocal(r.ts),
+      r.late || 0, r.early || 0, r.offDay ? 'يوم عطلة' : r.late ? 'متأخر' : r.early ? 'انصراف مبكر' : '', Math.round(r.sim * 100) + '%']));
   download(`attendance_${dateKey(logDay)}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
 };
 
@@ -609,14 +666,21 @@ function recordAttendance(emp, sim) {
     if (!last) error = 'لا يوجد تسجيل حضور لك اليوم، سجّل الحضور أولاً';
     else if (last.type === 'OUT') error = `تم تسجيل انصرافك مسبقاً الساعة ${fmtTime.format(last.ts)}`;
   }
+  let note = '', warn = false;
   if (!error) {
-    records.push({ id: newId(), empId: emp.id, type: cam.type, ts: now, sim: Math.round(sim * 1000) / 1000 });
+    const firstIn = !records.some(r => r.empId === emp.id && r.type === 'IN' && r.ts >= s && r.ts < e);
+    const p = punctuality(cam.type, now, firstIn);
+    records.push({ id: newId(), empId: emp.id, type: cam.type, ts: now, sim: Math.round(sim * 1000) / 1000, ...p });
     if (!saveRecords()) { records.pop(); error = 'تعذر حفظ السجل'; }
+    if (p.late) { note = `متأخر ${fmtMin(p.late)} عن بداية الدوام (${fmtHHMM(settings.workStart)})`; warn = true; }
+    else if (p.early) { note = `انصراف قبل نهاية الدوام (${fmtHHMM(settings.workEnd)}) بـ ${fmtMin(p.early)}`; warn = true; }
+    else if (p.offDay) note = 'اليوم ليس من أيام الدوام الرسمي';
+    else if (cam.type === 'IN' && firstIn) note = 'في الوقت المحدد ✓';
   }
-  showResult(emp, error || `تم تسجيل ${cam.type === 'IN' ? 'الحضور' : 'الانصراف'} الساعة ${fmtTime.format(now)}`, !error);
+  showResult(emp, error || `تم تسجيل ${cam.type === 'IN' ? 'الحضور' : 'الانصراف'} الساعة ${fmtTime.format(now)}`, !error, note, warn);
 }
 
-function showResult(emp, msg, ok) {
+function showResult(emp, msg, ok, note = '', warn = false) {
   beep(ok);
   const color = ok ? 'var(--ok)' : 'var(--bad)';
   drawOverlay(ok ? '#2ecc71' : '#ff5252');
@@ -625,9 +689,11 @@ function showResult(emp, msg, ok) {
   $('#rName').textContent = emp.name;
   $('#rInfo').textContent = [emp.code, emp.dept].filter(Boolean).join(' • ');
   $('#rMsg').textContent = msg; $('#rMsg').style.color = color;
+  $('#rNote').textContent = note; $('#rNote').hidden = !note;
+  $('#rNote').className = 'note2' + (warn ? ' warn' : '');
   $('#result').hidden = false;
   $('#rDone').focus();
-  if (ok) cam.autoClose = setTimeout(closeCamera, 3500);
+  if (ok) cam.autoClose = setTimeout(closeCamera, warn ? 6000 : 3500);
 }
 
 let audioCtx;
