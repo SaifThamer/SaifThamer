@@ -1,0 +1,548 @@
+// حضور بالوجه — face-recognition attendance in the browser.
+// Face detection, landmarks and 128-number face prints come from face-api.js (bundled in lib/).
+// Everything is stored locally in this browser (localStorage).
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ------------------------------------------------------------------ storage
+const store = {
+  load(k, d) { try { const v = localStorage.getItem('fa_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  save(k, v) {
+    try { localStorage.setItem('fa_' + k, JSON.stringify(v)); return true; }
+    catch { toast('تعذر الحفظ: مساحة التخزين في المتصفح ممتلئة'); return false; }
+  },
+};
+let employees = store.load('employees', []);   // {id,name,code,dept,phone,photo,desc:number[128],created}
+let records = store.load('records', []);       // {id,empId,type:'IN'|'OUT',ts,sim}
+const settings = Object.assign({ threshold: 55, blink: true, pinHash: null, pinSalt: null }, store.load('settings', {}));
+const saveEmployees = () => store.save('employees', employees);
+const saveRecords = () => store.save('records', records);
+const saveSettings = () => store.save('settings', settings);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// -------------------------------------------------------------------- time
+const fmtTime = new Intl.DateTimeFormat('ar', { hour: '2-digit', minute: '2-digit' });
+const fmtClock = new Intl.DateTimeFormat('ar', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const fmtDate = new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const pad = n => String(n).padStart(2, '0');
+function dayRange(ts = Date.now()) {
+  const d = new Date(ts); d.setHours(0, 0, 0, 0);
+  const s = d.getTime(); d.setDate(d.getDate() + 1);
+  return [s, d.getTime()];
+}
+const isoLocal = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const dateKey = ts => isoLocal(ts).slice(0, 10);
+
+// ------------------------------------------------------------------- toast
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+
+// ------------------------------------------------------------------- modal
+function modal(html) {
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  scrim.innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.appendChild(scrim);
+  const close = () => scrim.remove();
+  scrim.addEventListener('click', e => { if (e.target === scrim) close(); });
+  scrim.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  setTimeout(() => scrim.querySelector('input,button')?.focus(), 0);
+  return { el: scrim, close, q: s => scrim.querySelector(s) };
+}
+function confirmBox(title, msg, okText, onOk) {
+  const m = modal(`<h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="acts"><button class="btn danger" data-ok>${esc(okText)}</button><button class="btn" data-no>إلغاء</button></div>`);
+  m.q('[data-ok]').onclick = () => { m.close(); onOk(); };
+  m.q('[data-no]').onclick = m.close;
+}
+
+// ---------------------------------------------------------- admin PIN (sha256)
+function sha256(str) {
+  const K = [], H = [];
+  const isPrime = n => { for (let f = 2; f * f <= n; f++) if (n % f === 0) return false; return true; };
+  for (let n = 2, c = 0; c < 64; n++) if (isPrime(n)) {
+    if (c < 8) H[c] = (Math.pow(n, 1 / 2) * 2 ** 32) | 0;
+    K[c++] = (Math.pow(n, 1 / 3) * 2 ** 32) | 0;
+  }
+  const bytes = Array.from(new TextEncoder().encode(str));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);
+  const rot = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < bytes.length; o += 64) {
+    const w = [];
+    for (let i = 0; i < 16; i++) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      const s0 = rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+  }
+  return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+}
+const admin = { unlocked: false, fails: 0, lockedUntil: 0 };
+function requireAdmin(fn) {
+  if (admin.unlocked) return fn();
+  if (!settings.pinHash) return createPin('إنشاء رمز المدير (PIN)', () => { admin.unlocked = true; fn(); });
+  askPin(fn);
+}
+function askPin(fn) {
+  const left = admin.lockedUntil - Date.now();
+  if (left > 0) return toast(`محاولات خاطئة كثيرة، حاول بعد ${Math.ceil(left / 1000)} ثانية`);
+  const m = modal(`<h3>أدخل رمز المدير</h3>
+    <form><label class="field" id="pf"><input class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="رمز المدير"><small></small></label>
+    <div class="acts"><button class="btn pri" type="submit">دخول</button><button class="btn" type="button" data-no>إلغاء</button></div></form>`);
+  m.q('[data-no]').onclick = m.close;
+  m.q('form').onsubmit = e => {
+    e.preventDefault();
+    const inp = m.q('input');
+    if (sha256(settings.pinSalt + ':' + inp.value) === settings.pinHash) {
+      admin.fails = 0; admin.unlocked = true; m.close(); fn();
+      return;
+    }
+    admin.fails++; inp.value = '';
+    if (admin.fails >= 5) {
+      admin.fails = 0; admin.lockedUntil = Date.now() + 30000; m.close();
+      toast('محاولات خاطئة كثيرة، حاول بعد 30 ثانية');
+    } else {
+      m.q('#pf').classList.add('err');
+      m.q('#pf small').textContent = `رمز غير صحيح، المحاولات المتبقية: ${5 - admin.fails}`;
+    }
+  };
+}
+function createPin(title, done) {
+  const m = modal(`<h3>${esc(title)}</h3><p>هذا الرمز يحمي شاشات الإدارة (الموظفون، السجل، الإعدادات). احفظه جيداً.</p>
+    <form><label class="field" id="p1"><span>الرمز (4 إلى 8 أرقام)</span><input class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"><small></small></label>
+    <label class="field" id="p2"><span>تأكيد الرمز</span><input class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"><small></small></label>
+    <div class="acts"><button class="btn pri" type="submit">حفظ</button><button class="btn" type="button" data-no>إلغاء</button></div></form>`);
+  m.q('[data-no]').onclick = m.close;
+  m.q('form').onsubmit = e => {
+    e.preventDefault();
+    const [a, b] = [m.q('#p1 input').value, m.q('#p2 input').value];
+    for (const id of ['#p1', '#p2']) { m.q(id).classList.remove('err'); m.q(id + ' small').textContent = ''; }
+    if (!/^\d{4,8}$/.test(a)) { m.q('#p1').classList.add('err'); m.q('#p1 small').textContent = 'يجب أن يكون الرمز من 4 إلى 8 أرقام'; return; }
+    if (a !== b) { m.q('#p2').classList.add('err'); m.q('#p2 small').textContent = 'الرمزان غير متطابقين'; return; }
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+    settings.pinSalt = salt; settings.pinHash = sha256(salt + ':' + a); saveSettings();
+    m.close(); done();
+  };
+}
+
+// ------------------------------------------------------------------- views
+const titles = { home: 'حضور بالوجه', add: 'إضافة موظف', emp: 'الموظفون', log: 'سجل الحضور' };
+let current = 'home', addReturn = 'home';
+function show(v) {
+  current = v;
+  document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== 'v-' + v; });
+  $('#title').textContent = titles[v];
+  $('#backBtn').hidden = v === 'home';
+  if (v === 'home') { admin.unlocked = false; renderHome(); }
+  if (v === 'emp') renderEmployees();
+  if (v === 'log') renderLog();
+  window.scrollTo(0, 0);
+}
+$('#backBtn').onclick = () => show(current === 'add' ? addReturn : 'home');
+
+// -------------------------------------------------------------------- home
+function renderHome() {
+  const [s, e] = dayRange();
+  const present = new Set(records.filter(r => r.type === 'IN' && r.ts >= s && r.ts < e).map(r => r.empId)).size;
+  $('#sEmp').textContent = employees.length;
+  $('#sIn').textContent = present;
+  $('#sAbs').textContent = Math.max(0, employees.length - present);
+}
+function tickClock() {
+  const now = Date.now();
+  $('#clockT').textContent = fmtClock.format(now);
+  $('#clockD').textContent = fmtDate.format(now);
+}
+tickClock(); setInterval(tickClock, 1000);
+$('#inBtn').onclick = () => startAttend('IN');
+$('#outBtn').onclick = () => startAttend('OUT');
+$('#mAdd').onclick = () => requireAdmin(() => openAdd('home'));
+$('#mEmp').onclick = () => requireAdmin(() => show('emp'));
+$('#mLog').onclick = () => requireAdmin(() => show('log'));
+$('#settingsBtn').onclick = () => requireAdmin(openSettings);
+function startAttend(type) {
+  if (!employees.length) return toast('لا يوجد موظفون مسجلون بعد. أضف موظفاً أولاً.');
+  openCamera('attend', type);
+}
+
+// ---------------------------------------------------------------- settings
+function openSettings() {
+  const m = modal(`<h3>الإعدادات</h3>
+    <label class="field"><span>درجة التطابق المطلوبة</span>
+      <div class="range"><input type="range" min="40" max="80" step="1" value="${settings.threshold}" id="thr"><b id="thrV">${settings.threshold}%</b></div></label>
+    <p>قيمة أعلى = أمان أكثر لكن قد يتطلب محاولات أكثر. الافتراضي 55%.</p>
+    <label class="check"><input type="checkbox" id="blk" ${settings.blink ? 'checked' : ''}>طلب رمش العين (حماية من الصور المطبوعة)</label>
+    <div class="acts"><button class="btn pri" data-save>حفظ</button><button class="btn" data-pin>تغيير رمز المدير</button><button class="btn" data-no>إلغاء</button></div>
+    <h3 style="margin-top:20px;font-size:16px">النسخ الاحتياطي</h3>
+    <p>البيانات محفوظة في هذا المتصفح فقط. صدّر نسخة احتياطية لنقلها لجهاز آخر.</p>
+    <div class="acts" style="margin-top:6px"><button class="btn" data-exp>تصدير نسخة</button><button class="btn" data-imp>استيراد نسخة</button>
+    <input type="file" accept=".json,application/json" hidden></div>`);
+  m.q('#thr').oninput = e => { m.q('#thrV').textContent = e.target.value + '%'; };
+  m.q('[data-save]').onclick = () => {
+    settings.threshold = +m.q('#thr').value; settings.blink = m.q('#blk').checked;
+    saveSettings(); m.close(); toast('تم حفظ الإعدادات');
+  };
+  m.q('[data-no]').onclick = m.close;
+  m.q('[data-pin]').onclick = () => { m.close(); createPin('رمز المدير الجديد', () => toast('تم تغيير رمز المدير')); };
+  m.q('[data-exp]').onclick = () => download(`face-attendance-backup-${dateKey(Date.now())}.json`,
+    JSON.stringify({ app: 'face-attendance', version: 1, employees, records }), 'application/json');
+  const file = m.q('input[type=file]');
+  m.q('[data-imp]').onclick = () => file.click();
+  file.onchange = async () => {
+    try {
+      const data = JSON.parse(await file.files[0].text());
+      if (!Array.isArray(data.employees) || !Array.isArray(data.records)) throw new Error('bad');
+      m.close();
+      confirmBox('استيراد نسخة', `سيتم استبدال البيانات الحالية بـ ${data.employees.length} موظف و ${data.records.length} سجل.`, 'استيراد', () => {
+        employees = data.employees; records = data.records; saveEmployees(); saveRecords(); renderHome(); toast('تم الاستيراد');
+      });
+    } catch { toast('ملف غير صالح'); }
+  };
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// ------------------------------------------------------------ add employee
+let pendingFace = null; // {desc, photo}
+function openAdd(from) {
+  addReturn = from; pendingFace = null;
+  $('#addForm').reset();
+  document.querySelectorAll('#addForm .field').forEach(f => { f.classList.remove('err'); const s = f.querySelector('small'); if (s) s.textContent = ''; });
+  setAddFace(null);
+  show('add');
+}
+function setAddFace(face) {
+  pendingFace = face;
+  const box = $('#addFace');
+  if (face) {
+    box.innerHTML = `<img alt="" src="${face.photo}">`;
+    $('#addFaceMsg').textContent = 'تم التقاط بصمة الوجه ✓';
+    $('#addFaceMsg').style.color = 'var(--ok)';
+    $('#captureBtn').textContent = 'إعادة الالتقاط';
+  } else {
+    box.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+    $('#addFaceMsg').textContent = 'لم يتم التقاط بصمة الوجه بعد';
+    $('#addFaceMsg').style.color = '';
+    $('#captureBtn').textContent = 'التقاط بصمة الوجه';
+  }
+}
+$('#captureBtn').onclick = () => openCamera('enroll');
+$('#addForm').onsubmit = e => {
+  e.preventDefault();
+  const v = id => $(id).value.trim();
+  const err = (id, msg) => { $(id).classList.toggle('err', !!msg); $(id + ' small').textContent = msg || ''; };
+  const name = v('#iName'), code = v('#iCode');
+  err('#fName', name ? '' : 'هذا الحقل مطلوب');
+  err('#fCode', !code ? 'هذا الحقل مطلوب' : employees.some(x => x.code === code) ? 'هذا الرقم الوظيفي مستخدم مسبقاً' : '');
+  if (!pendingFace) toast('يجب التقاط بصمة الوجه قبل الحفظ');
+  if (!name || !code || !pendingFace || employees.some(x => x.code === code)) return;
+  employees.push({ id: newId(), name, code, dept: v('#iDept'), phone: v('#iPhone'), photo: pendingFace.photo, desc: pendingFace.desc, created: Date.now() });
+  if (!saveEmployees()) { employees.pop(); return; }
+  toast(`تم حفظ الموظف ${name} بنجاح`);
+  show(addReturn);
+};
+
+// --------------------------------------------------------------- employees
+$('#empAdd').onclick = () => openAdd('emp');
+function renderEmployees() {
+  $('#empCount').textContent = `عدد الموظفين: ${employees.length}`;
+  const list = [...employees].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  $('#empList').innerHTML = list.length ? list.map(e => `
+    <div class="row"><img class="av" alt="" src="${esc(e.photo)}">
+      <div class="tx"><b>${esc(e.name)}</b><span>${[e.code, e.dept, e.phone].filter(Boolean).map(esc).join(' • ')}</span></div>
+      <button class="ib" data-del="${esc(e.id)}" aria-label="حذف ${esc(e.name)}" style="color:var(--bad)"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button>
+    </div>`).join('') : '<div class="empty">لا يوجد موظفون مسجلون بعد.</div>';
+}
+$('#empList').onclick = e => {
+  const id = e.target.closest('[data-del]')?.dataset.del;
+  const emp = employees.find(x => x.id === id);
+  if (!emp) return;
+  confirmBox('حذف موظف', `هل تريد حذف ${emp.name} وكل سجلات حضوره؟`, 'حذف', () => {
+    employees = employees.filter(x => x.id !== id); records = records.filter(r => r.empId !== id);
+    saveEmployees(); saveRecords(); renderEmployees();
+  });
+};
+
+// --------------------------------------------------------------------- log
+let logDay = Date.now();
+function dayRecords() {
+  const [s, e] = dayRange(logDay);
+  const byId = Object.fromEntries(employees.map(x => [x.id, x]));
+  return records.filter(r => r.ts >= s && r.ts < e && byId[r.empId]).map(r => ({ ...r, emp: byId[r.empId] }));
+}
+function renderLog() {
+  $('#dPick').textContent = fmtDate.format(logDay);
+  const list = dayRecords().sort((a, b) => b.ts - a.ts);
+  const ins = list.filter(r => r.type === 'IN').length;
+  $('#logSum').textContent = `حضور: ${ins}  •  انصراف: ${list.length - ins}`;
+  $('#logList').innerHTML = list.length ? list.map(r => `
+    <div class="row"><span class="badge ${r.type}">${r.type === 'IN' ? 'حضور' : 'انصراف'}</span>
+      <div class="tx"><b>${esc(r.emp.name)}</b><span>${esc(r.emp.code)}</span></div>
+      <div class="tm"><b>${fmtTime.format(r.ts)}</b><span>تطابق ${Math.round(r.sim * 100)}%</span></div>
+    </div>`).join('') : '<div class="empty">لا توجد سجلات في هذا اليوم</div>';
+}
+const shiftDay = n => { const d = new Date(logDay); d.setDate(d.getDate() + n); logDay = d.getTime(); renderLog(); };
+$('#dPrev').onclick = () => shiftDay(-1);
+$('#dNext').onclick = () => shiftDay(1);
+$('#dPick').onclick = () => { const i = $('#dInput'); i.value = dateKey(logDay); i.showPicker ? i.showPicker() : i.click(); };
+$('#dInput').onchange = e => { if (!e.target.value) return; const [y, m, d] = e.target.value.split('-').map(Number); logDay = new Date(y, m - 1, d, 12).getTime(); renderLog(); };
+$('#csvBtn').onclick = () => {
+  const list = dayRecords().sort((a, b) => a.ts - b.ts);
+  if (!list.length) return toast('لا توجد سجلات في هذا اليوم');
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const rows = [['الاسم', 'الرقم الوظيفي', 'القسم', 'النوع', 'الوقت', 'نسبة التطابق']]
+    .concat(list.map(r => [r.emp.name, r.emp.code, r.emp.dept || '', r.type === 'IN' ? 'حضور' : 'انصراف', isoLocal(r.ts), Math.round(r.sim * 100) + '%']));
+  download(`attendance_${dateKey(logDay)}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
+};
+
+// ------------------------------------------------------------ face models
+let modelsReady = null;
+function loadModels() {
+  if (!modelsReady) modelsReady = (async () => {
+    const tf = faceapi.tf;
+    try { await tf.setBackend('webgl'); } catch { /* falls back to cpu */ }
+    await tf.ready();
+    for (const [net, m] of Object.entries(window.FACE_MODELS)) {
+      const bin = atob(m.data), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      await faceapi.nets[net].loadFromWeightMap(tf.io.decodeWeights(bytes.buffer, m.weights));
+      await sleep(0);
+    }
+    $('#loading').hidden = true;
+  })().catch(e => { console.error(e); $('#loading').textContent = 'تعذر تحميل نموذج الوجه'; modelsReady = null; throw e; });
+  return modelsReady;
+}
+const detOpts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+
+const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return Math.sqrt(s); };
+const similarity = (a, b) => Math.max(0, 1 - dist(a, b));
+function bestMatch(desc) {
+  let best = null;
+  for (const e of employees) {
+    const sim = similarity(desc, e.desc);
+    if (!best || sim > best.sim) best = { emp: e, sim };
+  }
+  return best;
+}
+const pt = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function eyeOpenness(lm) {
+  const ear = e => (pt(e[1], e[5]) + pt(e[2], e[4])) / (2 * pt(e[0], e[3]));
+  return (ear(lm.getLeftEye()) + ear(lm.getRightEye())) / 2;
+}
+// How far the head is turned left/right: the nose tip's offset from the eyes' midpoint,
+// measured along the eye line (so a tilted but frontal head still counts as straight).
+function yaw(lm) {
+  const p = lm.positions, l = p[36], r = p[45], nose = p[30];
+  const ex = r.x - l.x, ey = r.y - l.y, len2 = ex * ex + ey * ey;
+  const nx = nose.x - (l.x + r.x) / 2, ny = nose.y - (l.y + r.y) / 2;
+  return (nx * ex + ny * ey) / len2;
+}
+
+// ------------------------------------------------------------------ camera
+const ENROLL_SAMPLES = 5, CONFIRM_FRAMES = 3;
+const video = $('#video');
+const cam = { running: false, stream: null, mode: null, type: null, st: null, autoClose: 0, lastStatus: '' };
+function resetTrack() {
+  const st = cam.st;
+  st.cand = null; st.hits = 0; st.sim = 0; st.confirmed = null; st.closedSeen = false; st.unknown = 0;
+  if (st.samples.length) { st.samples = []; st.photo = null; setProgress(0); }
+}
+function setStatus(msg, bad) {
+  if (msg === cam.lastStatus) return;
+  cam.lastStatus = msg;
+  $('#camStatus').textContent = msg;
+  drawOverlay(bad ? '#ff5252' : '#ffffff');
+}
+function setProgress(n) { $('#prog i').style.width = (n / ENROLL_SAMPLES * 100) + '%'; }
+function drawOverlay(color) {
+  const s = $('#ov'), W = s.clientWidth, H = s.clientHeight;
+  const ow = Math.min(W * 0.72, H * 0.5), oh = ow * 1.3, cx = W / 2, cy = H * 0.44;
+  s.innerHTML = `<defs><mask id="m"><rect width="${W}" height="${H}" fill="#fff"/><ellipse cx="${cx}" cy="${cy}" rx="${ow / 2}" ry="${oh / 2}" fill="#000"/></mask></defs>
+    <rect width="${W}" height="${H}" fill="rgba(0,0,0,.55)" mask="url(#m)"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${ow / 2}" ry="${oh / 2}" fill="none" stroke="${color}" stroke-width="5"/>`;
+}
+const ovObserver = new ResizeObserver(() => { if (!$('#cam').hidden) drawOverlay('#ffffff'); });
+ovObserver.observe($('#ov'));
+
+async function openCamera(mode, type) {
+  Object.assign(cam, { mode, type, lastStatus: '', st: { samples: [], photo: null, last: 0 } });
+  resetTrack();
+  $('#cam').hidden = false; $('#result').hidden = true;
+  $('#camTitle').textContent = mode === 'enroll' ? 'تسجيل بصمة الوجه' : type === 'IN' ? 'تسجيل حضور' : 'تسجيل انصراف';
+  $('#prog').hidden = mode !== 'enroll'; setProgress(0);
+  drawOverlay('#ffffff');
+  setStatus('جاري تحميل نموذج التعرف على الوجه…');
+  try { await loadModels(); } catch { return setStatus('تعذر تحميل نموذج التعرف على الوجه', true); }
+  if ($('#cam').hidden) return;
+  setStatus('جاري تشغيل الكاميرا…');
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  } catch (e) {
+    console.error(e);
+    return setStatus(e && e.name === 'NotAllowedError' ? 'يجب السماح للمتصفح باستخدام الكاميرا (من أيقونة القفل بجانب العنوان)' : 'تعذر تشغيل الكاميرا', true);
+  }
+  if ($('#cam').hidden) { cam.stream.getTracks().forEach(t => t.stop()); return; }
+  video.srcObject = cam.stream;
+  await video.play().catch(() => {});
+  cam.running = true;
+  loop();
+}
+function closeCamera() {
+  cam.running = false;
+  clearTimeout(cam.autoClose);
+  cam.stream?.getTracks().forEach(t => t.stop());
+  cam.stream = null; video.srcObject = null;
+  $('#cam').hidden = true;
+  if (current === 'home') renderHome();
+}
+$('#camClose').onclick = closeCamera;
+$('#rDone').onclick = closeCamera;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#cam').hidden && !document.querySelector('.scrim')) closeCamera(); });
+
+async function loop() {
+  while (cam.running) {
+    const t0 = performance.now();
+    try { await tick(); } catch (e) { console.error(e); }
+    await sleep(Math.max(0, 50 - (performance.now() - t0)));
+  }
+}
+async function tick() {
+  if (video.readyState < 2) return;
+  const st = cam.st;
+  const needDesc = !(cam.mode === 'attend' && st.confirmed);
+  const task = faceapi.detectAllFaces(video, detOpts()).withFaceLandmarks();
+  const res = needDesc ? await task.withFaceDescriptors() : await task;
+  if (!cam.running) return;
+  if (!res.length) { resetTrack(); return setStatus('ضع وجهك داخل الإطار'); }
+  if (res.length > 1) { resetTrack(); return setStatus('يوجد أكثر من وجه، يجب أن يظهر شخص واحد فقط', true); }
+  const r = res[0], box = r.detection.box;
+  if (box.width < video.videoWidth * 0.18) return setStatus('اقترب من الكاميرا');
+  if (Math.abs(yaw(r.landmarks)) > 0.3) return setStatus('انظر مباشرة إلى الكاميرا');
+  const closed = eyeOpenness(r.landmarks) < 0.2;
+  if (cam.mode === 'enroll') enrollStep(r, closed); else attendStep(r, closed);
+}
+
+function cropPhoto(box) {
+  const size = Math.max(box.width, box.height) * 1.5;
+  const sx = Math.max(0, box.x + box.width / 2 - size / 2), sy = Math.max(0, box.y + box.height / 2 - size / 2);
+  const c = document.createElement('canvas'); c.width = c.height = 200;
+  const g = c.getContext('2d');
+  g.translate(200, 0); g.scale(-1, 1); // match the mirrored preview
+  g.drawImage(video, sx, sy, Math.min(size, video.videoWidth - sx), Math.min(size, video.videoHeight - sy), 0, 0, 200, 200);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+function enrollStep(r, closed) {
+  const st = cam.st;
+  if (closed || Date.now() - st.last < 350) return;
+  st.last = Date.now();
+  const desc = Array.from(r.descriptor);
+  if (!st.samples.length) {
+    const m = bestMatch(desc);
+    if (m && m.sim >= settings.threshold / 100) {
+      cam.running = false;
+      return showResult(m.emp, `هذا الوجه مسجل مسبقاً للموظف: ${m.emp.name}`, false);
+    }
+    st.photo = cropPhoto(r.detection.box);
+  }
+  st.samples.push(desc);
+  setProgress(st.samples.length);
+  setStatus(`جاري الالتقاط ${st.samples.length} من ${ENROLL_SAMPLES}… لا تتحرك`);
+  if (st.samples.length < ENROLL_SAMPLES) return;
+  const mean = desc.map((_, i) => st.samples.reduce((s, d) => s + d[i], 0) / st.samples.length);
+  if (st.samples.some(d => dist(d, mean) > 0.35)) {
+    st.samples = []; setProgress(0);
+    return setStatus('الصور غير متطابقة، ثبّت رأسك وحاول مجدداً', true);
+  }
+  beep(true);
+  const photo = st.photo;
+  closeCamera();
+  setAddFace({ desc: mean, photo });
+}
+
+function attendStep(r, closed) {
+  const st = cam.st;
+  if (closed) { st.closedSeen = true; return; }
+  if (!st.confirmed) {
+    const m = bestMatch(Array.from(r.descriptor));
+    if (!m || m.sim < settings.threshold / 100) {
+      st.cand = null; st.hits = 0; st.unknown++;
+      return setStatus(st.unknown >= 6 ? 'الوجه غير مسجل في النظام' : 'جاري التعرف على الوجه…', st.unknown >= 6);
+    }
+    st.unknown = 0;
+    if (st.cand === m.emp.id) { st.hits++; st.sim = Math.max(st.sim, m.sim); } else { st.cand = m.emp.id; st.hits = 1; st.sim = m.sim; }
+    if (st.hits < CONFIRM_FRAMES) return setStatus('جاري التعرف على الوجه…');
+    st.confirmed = m.emp;
+  }
+  if (settings.blink && !st.closedSeen) return setStatus(`مرحباً ${st.confirmed.name}، رمش بعينيك للتأكيد`);
+  cam.running = false;
+  recordAttendance(st.confirmed, st.sim);
+}
+
+function recordAttendance(emp, sim) {
+  const now = Date.now(), [s, e] = dayRange(now);
+  const last = records.filter(r => r.empId === emp.id && r.ts >= s && r.ts < e).sort((a, b) => b.ts - a.ts)[0];
+  let error = null;
+  if (cam.type === 'IN' && last?.type === 'IN') error = `تم تسجيل حضورك اليوم مسبقاً الساعة ${fmtTime.format(last.ts)}`;
+  if (cam.type === 'OUT') {
+    if (!last) error = 'لا يوجد تسجيل حضور لك اليوم، سجّل الحضور أولاً';
+    else if (last.type === 'OUT') error = `تم تسجيل انصرافك مسبقاً الساعة ${fmtTime.format(last.ts)}`;
+  }
+  if (!error) {
+    records.push({ id: newId(), empId: emp.id, type: cam.type, ts: now, sim: Math.round(sim * 1000) / 1000 });
+    if (!saveRecords()) { records.pop(); error = 'تعذر حفظ السجل'; }
+  }
+  showResult(emp, error || `تم تسجيل ${cam.type === 'IN' ? 'الحضور' : 'الانصراف'} الساعة ${fmtTime.format(now)}`, !error);
+}
+
+function showResult(emp, msg, ok) {
+  beep(ok);
+  const color = ok ? 'var(--ok)' : 'var(--bad)';
+  drawOverlay(ok ? '#2ecc71' : '#ff5252');
+  $('#camStatus').textContent = '';
+  $('#rPhoto').src = emp.photo || '';
+  $('#rName').textContent = emp.name;
+  $('#rInfo').textContent = [emp.code, emp.dept].filter(Boolean).join(' • ');
+  $('#rMsg').textContent = msg; $('#rMsg').style.color = color;
+  $('#result').hidden = false;
+  $('#rDone').focus();
+  if (ok) cam.autoClose = setTimeout(closeCamera, 3500);
+}
+
+let audioCtx;
+function beep(ok) {
+  try {
+    audioCtx = audioCtx || new AudioContext();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = ok ? 880 : 240; g.gain.value = 0.12;
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (ok ? 0.18 : 0.35));
+  } catch { /* sound is optional */ }
+}
+
+// --------------------------------------------------------------------- start
+if (!navigator.mediaDevices?.getUserMedia) toast('هذا المتصفح لا يدعم الكاميرا. استخدم Google Chrome.');
+show('home');
+setTimeout(() => loadModels().catch(() => {}), 300);
+window.__faceAttendance = { get employees() { return employees; }, get records() { return records; }, settings };
+}

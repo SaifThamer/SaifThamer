@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حضور بالوجه</title>
+<meta name="description" content="تسجيل حضور وانصراف الموظفين ببصمة الوجه من المتصفح، يعمل محلياً على الجهاز.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+/*
+VOICE: a calm, trustworthy office kiosk; large targets, few words.
+IDEA: a wall-mounted time clock: one big clock face, two big punch buttons.
+PICTURE: the live camera with an oval face guide is the hero during capture.
+COLOUR and TYPE: deep blue #1450a8 field, white cards, green for in, red for out; Tajawal.
+LAYOUT: single centred column up to 760px; stacked lists; full-screen camera.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef3fb,#0b1220);--card:light-dark(#fff,#151f33);--ink:light-dark(#10213f,#e8eefb);
+  --muted:light-dark(#5b6b85,#9fb0cc);--line:light-dark(#dbe4f2,#24324d);
+  --pri:#1450a8;--pri2:#0d3a80;--ok:#1f8a4c;--bad:#c62f2f;--tint:light-dark(#e3edfb,#1c2a45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Tajawal,"Segoe UI",Tahoma,Arial,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+header{background:var(--pri);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(4vw,14px);position:sticky;top:0;z-index:5}
+header h1{font-size:20px;margin:0;flex:1;font-weight:800}
+.ib{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer}
+.ib:hover{background:rgba(255,255,255,.14)}.ib:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid #7fb2ff;outline-offset:2px}
+.ib svg,.btn svg{width:24px;height:24px;fill:currentColor;flex:none}
+main{max-width:760px;margin:0 auto;padding:18px max(4vw,14px) 60px}
+.view[hidden]{display:none}
+.clock{background:linear-gradient(160deg,var(--pri),var(--pri2));color:#fff;border-radius:24px;padding:26px 20px;text-align:center;box-shadow:0 14px 30px -18px #0d3a80}
+.clock .t{font-size:clamp(44px,11vw,72px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.clock .d{opacity:.85;font-size:17px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:-18px;padding:0 12px;position:relative}
+.stat{background:var(--card);border-radius:16px;padding:12px 6px;text-align:center;box-shadow:0 6px 18px -12px rgba(0,0,0,.35)}
+.stat b{display:block;font-size:28px;line-height:1.1}.stat span{color:var(--muted);font-size:14px}
+.punch{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.btn{border:0;border-radius:16px;padding:12px 18px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-weight:700;background:var(--tint);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.big{min-height:120px;font-size:24px;flex-direction:column;color:#fff;border-radius:22px}
+.btn.big svg{width:40px;height:40px}
+.btn.in{background:var(--ok)}.btn.out{background:var(--bad)}.btn.pri{background:var(--pri);color:#fff}.btn.danger{background:var(--bad);color:#fff}
+.btn.wide{width:100%}
+h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
+.menu{display:grid;gap:8px}.menu .btn{justify-content:flex-start;min-height:58px;background:var(--card);border:1px solid var(--line)}
+.menu .btn svg{color:var(--pri)}
+.note{color:var(--muted);font-size:14px;text-align:center;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.field{display:block;margin-top:14px}.field span{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+.field input{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px}
+.field.err input{border-color:var(--bad)}.field small{color:var(--bad);display:block;min-height:0}
+.face{width:140px;height:140px;border-radius:50%;margin:0 auto;background:var(--tint);display:grid;place-items:center;overflow:hidden;border:3px solid var(--line)}
+.face img{width:100%;height:100%;object-fit:cover}.face svg{width:70px;height:70px;fill:var(--muted)}
+.center{text-align:center}.mt{margin-top:12px}
+.list{display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.row .av{width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--tint);flex:none}
+.row .tx{flex:1}.row .tx b{display:block}.row .tx span{color:var(--muted);font-size:14px}
+.row .tm{text-align:left;white-space:nowrap}.row .tm b{display:block;font-variant-numeric:tabular-nums}.row .tm span{color:var(--muted);font-size:13px}
+.badge{color:#fff;border-radius:10px;padding:3px 10px;font-weight:700;font-size:14px;flex:none;min-width:64px;text-align:center}
+.badge.IN{background:var(--ok)}.badge.OUT{background:var(--bad)}
+.daybar{display:flex;align-items:center;gap:6px;background:var(--tint);border-radius:14px;padding:6px;margin-bottom:10px}
+.daybar .btn{background:transparent;flex:1;min-height:44px}.daybar .ib{color:var(--ink)}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.toolbar .grow{flex:1;color:var(--muted)}
+/* camera */
+#cam{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
+#cam[hidden]{display:none}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#cam svg.ov{position:absolute;inset:0;width:100%;height:100%}
+#cam .top{position:relative;display:flex;align-items:center;color:#fff;padding:10px}
+#cam .top b{flex:1;text-align:center;font-size:21px}
+#cam .bottom{position:relative;margin-top:auto;padding:20px 20px 28px;text-align:center;color:#fff}
+#camStatus{font-size:22px;font-weight:700;min-height:2.4em;text-shadow:0 2px 8px #000}
+.prog{height:10px;background:rgba(255,255,255,.25);border-radius:6px;overflow:hidden;margin:10px auto 0;max-width:420px}
+.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.result{position:absolute;inset:auto 14px 18px;max-width:460px;margin:0 auto;background:#fff;color:#10213f;border-radius:22px;padding:22px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.result[hidden]{display:none}
+.result img{width:104px;height:104px;border-radius:50%;object-fit:cover;background:#e3edfb}
+.result h3{margin:8px 0 0;font-size:24px}.result p{margin:2px 0;color:#5b6b85}
+.result .msg{font-size:19px;font-weight:800;margin:12px 0}
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(5,12,28,.55);z-index:30;display:grid;place-items:center;padding:16px}
+.dlg{background:var(--card);color:var(--ink);border-radius:20px;padding:22px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.dlg h3{margin:0 0 6px;font-size:20px}.dlg p{color:var(--muted);margin:4px 0 8px;font-size:15px}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-start;margin-top:18px;flex-wrap:wrap}
+.pin{letter-spacing:.5em;text-align:center;font-size:24px!important}
+.range{display:flex;align-items:center;gap:12px}.range input{flex:1;accent-color:var(--pri);min-height:44px}.range b{min-width:3.2em}
+.check{display:flex;gap:10px;align-items:center;margin-top:16px;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--pri)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#10213f;color:#fff;padding:12px 18px;border-radius:12px;z-index:40;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#toast[hidden]{display:none}
+#loading{font-size:14px;opacity:.85}
+@media(max-width:520px){.btn.big{min-height:104px;font-size:20px}.stat b{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="backBtn" hidden aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg></button>
+  <h1 id="title">حضور بالوجه</h1>
+  <span id="loading">جاري تحميل نموذج الوجه…</span>
+  <button class="ib" id="settingsBtn" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.1 7.1 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94L14.4 2.81a.5.5 0 0 0-.48-.41h-3.84a.5.5 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58a7.1 7.1 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
+</header>
+
+<main>
+  <section class="view" id="v-home">
+    <div class="clock"><div class="t" id="clockT">--:--</div><div class="d" id="clockD"></div></div>
+    <div class="stats">
+      <div class="stat"><b id="sEmp" style="color:var(--pri)">0</b><span>الموظفون</span></div>
+      <div class="stat"><b id="sIn" style="color:var(--ok)">0</b><span>حاضر اليوم</span></div>
+      <div class="stat"><b id="sAbs" style="color:var(--bad)">0</b><span>لم يحضر</span></div>
+    </div>
+    <div class="punch">
+      <button class="btn big in" id="inBtn"><svg viewBox="0 0 24 24"><path d="M11 7 9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5zm9 12h-8v2h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-8v2h8z"/></svg>تسجيل حضور</button>
+      <button class="btn big out" id="outBtn"><svg viewBox="0 0 24 24"><path d="m17 7-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4z"/></svg>تسجيل انصراف</button>
+    </div>
+    <h2>الإدارة</h2>
+    <div class="menu">
+      <button class="btn" id="mAdd"><svg viewBox="0 0 24 24"><path d="M15 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>إضافة موظف</button>
+      <button class="btn" id="mEmp"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>الموظفون</button>
+      <button class="btn" id="mLog"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89L9 12H6a7 7 0 1 1 2.06 4.94l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z"/></svg>سجل الحضور</button>
+    </div>
+    <p class="note">جميع البيانات تُحفظ على هذا الجهاز وهذا المتصفح فقط.</p>
+  </section>
+
+  <section class="view" id="v-add" hidden>
+    <div class="card">
+      <div class="face" id="addFace"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>
+      <p class="center" id="addFaceMsg" style="color:var(--muted)">لم يتم التقاط بصمة الوجه بعد</p>
+      <div class="center"><button class="btn" id="captureBtn">التقاط بصمة الوجه</button></div>
+      <form id="addForm" novalidate>
+        <label class="field" id="fName"><span>اسم الموظف *</span><input id="iName" autocomplete="off"><small></small></label>
+        <label class="field" id="fCode"><span>الرقم الوظيفي *</span><input id="iCode" autocomplete="off"><small></small></label>
+        <label class="field"><span>القسم</span><input id="iDept" autocomplete="off"></label>
+        <label class="field"><span>رقم الهاتف</span><input id="iPhone" type="tel" autocomplete="off"></label>
+        <button class="btn pri wide mt" type="submit" style="min-height:56px;font-size:18px">حفظ الموظف</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="v-emp" hidden>
+    <div class="toolbar"><span class="grow" id="empCount"></span><button class="btn pri" id="empAdd">+ إضافة موظف</button></div>
+    <div class="list" id="empList"></div>
+  </section>
+
+  <section class="view" id="v-log" hidden>
+    <div class="daybar">
+      <button class="ib" id="dPrev" aria-label="اليوم السابق"><svg viewBox="0 0 24 24"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg></button>
+      <button class="btn" id="dPick"></button>
+      <button class="ib" id="dNext" aria-label="اليوم التالي"><svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+      <input type="date" id="dInput" style="position:absolute;opacity:0;pointer-events:none;width:1px" tabindex="-1">
+    </div>
+    <div class="toolbar"><span class="grow" id="logSum"></span><button class="btn" id="csvBtn">تصدير CSV</button></div>
+    <div class="list" id="logList"></div>
+  </section>
+</main>
+
+<div id="cam" hidden>
+  <video id="video" playsinline muted></video>
+  <svg class="ov" id="ov" aria-hidden="true"></svg>
+  <div class="top"><button class="ib" id="camClose" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><b id="camTitle"></b><span style="width:44px"></span></div>
+  <div class="bottom"><div id="camStatus"></div><div class="prog" id="prog" hidden><i></i></div></div>
+  <div class="result" id="result" hidden>
+    <img id="rPhoto" alt="">
+    <h3 id="rName"></h3><p id="rInfo"></p>
+    <div class="msg" id="rMsg"></div>
+    <button class="btn pri wide" id="rDone">تم</button>
+  </div>
+</div>
+
+<div id="toast" hidden role="status"></div>
+
+<script src="lib/face-api.js"></script>
+<script src="lib/models.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
