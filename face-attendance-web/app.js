@@ -172,16 +172,18 @@ function createPin(title, done) {
 }
 
 // ------------------------------------------------------------------- views
-const titles = { home: 'حضور بالوجه', add: 'إضافة موظف', emp: 'الموظفون', log: 'سجل الحضور' };
+const titles = { home: 'حضور بالوجه', add: 'إضافة موظف', emp: 'الموظفون', log: 'سجل الحضور', rep: 'التقرير الشهري' };
 let current = 'home', addReturn = 'home';
 function show(v) {
   current = v;
+  document.body.dataset.view = v;
   document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== 'v-' + v; });
   $('#title').textContent = titles[v];
   $('#backBtn').hidden = v === 'home';
   if (v === 'home') { admin.unlocked = false; renderHome(); }
   if (v === 'emp') renderEmployees();
   if (v === 'log') renderLog();
+  if (v === 'rep') renderReport();
   window.scrollTo(0, 0);
 }
 $('#backBtn').onclick = () => show(current === 'add' ? addReturn : 'home');
@@ -210,6 +212,7 @@ $('#outBtn').onclick = () => startAttend('OUT');
 $('#mAdd').onclick = () => requireAdmin(() => openAdd('home'));
 $('#mEmp').onclick = () => requireAdmin(() => show('emp'));
 $('#mLog').onclick = () => requireAdmin(() => show('log'));
+$('#mRep').onclick = () => requireAdmin(() => show('rep'));
 $('#settingsBtn').onclick = () => requireAdmin(openSettings);
 function startAttend(type) {
   if (!employees.length) return toast('لا يوجد موظفون مسجلون بعد. أضف موظفاً أولاً.');
@@ -370,6 +373,126 @@ $('#csvBtn').onclick = () => {
     .concat(list.map(r => [r.emp.name, r.emp.code, r.emp.dept || '', r.type === 'IN' ? 'حضور' : 'انصراف', isoLocal(r.ts),
       r.late || 0, r.early || 0, r.offDay ? 'يوم عطلة' : r.late ? 'متأخر' : r.early ? 'انصراف مبكر' : '', Math.round(r.sim * 100) + '%']));
   download(`attendance_${dateKey(logDay)}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
+};
+
+// ---------------------------------------------------------- monthly report
+const fmtMonth = new Intl.DateTimeFormat('ar', { month: 'long', year: 'numeric' });
+const fmtDay = new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'numeric' });
+const hm = min => `${Math.floor(min / 60)}:${pad(min % 60)}`;
+const workMinutes = () => Math.max(0, (atTime(0, settings.workEnd) - atTime(0, settings.workStart)) / 60000);
+let repMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); })();
+
+/**
+ * Per-employee figures for the month that starts at monthTs, day by day.
+ * Hours worked = sum of check-in → check-out pairs; lateness/early leave come from the
+ * values saved with each record. Absence counts only work days that have already ended,
+ * from the day the employee was added.
+ */
+function monthReport(monthTs) {
+  const m0 = new Date(monthTs), y = m0.getFullYear(), mo = m0.getMonth();
+  const days = new Date(y, mo + 1, 0).getDate();
+  const now = Date.now(), [todayS] = dayRange(now);
+  const todayOver = now > atTime(now, settings.workEnd);
+  return employees.map(emp => {
+    const createdDay = dayRange(emp.created || 0)[0];
+    const recs = records.filter(r => r.empId === emp.id).sort((a, b) => a.ts - b.ts);
+    const t = { workDays: 0, present: 0, absent: 0, workedMin: 0, lateCount: 0, lateMin: 0, earlyCount: 0, earlyMin: 0, missingOut: 0 };
+    const rows = [];
+    for (let d = 1; d <= days; d++) {
+      const [s, e] = dayRange(new Date(y, mo, d, 12).getTime());
+      if (s > now) break;
+      const work = isWorkDay(s);
+      const counted = work && s >= createdDay && (s < todayS || todayOver);
+      if (counted) t.workDays++;
+      const dr = recs.filter(r => r.ts >= s && r.ts < e);
+      if (!dr.length) {
+        if (counted) { t.absent++; rows.push({ s, status: 'absent' }); }
+        else if (!work && s >= createdDay) rows.push({ s, status: 'offday' });
+        continue;
+      }
+      let open = null, worked = 0, firstIn = null, lastOut = null, late = 0, early = 0;
+      for (const r of dr) {
+        if (r.type === 'IN') {
+          if (open === null) open = r.ts;
+          if (firstIn === null) firstIn = r.ts;
+          if (r.late) late = r.late;
+        } else {
+          if (open !== null) { worked += r.ts - open; open = null; }
+          lastOut = r.ts; early = r.early || 0; // the last check-out of the day counts
+        }
+      }
+      worked = Math.round(worked / 60000);
+      const missing = open !== null && s < todayS;
+      t.present++; t.workedMin += worked;
+      if (late) { t.lateCount++; t.lateMin += late; }
+      if (early) { t.earlyCount++; t.earlyMin += early; }
+      if (missing) t.missingOut++;
+      rows.push({ s, status: work ? 'present' : 'offwork', firstIn, lastOut, worked, late, early, missing, stillIn: open !== null && s === todayS });
+    }
+    return { emp, rows, t, requiredMin: t.workDays * workMinutes() };
+  });
+}
+const STATUS = { present: 'حاضر', absent: 'غائب', offday: 'عطلة', offwork: 'حضور في يوم عطلة' };
+function dayNote(r) {
+  return [r.late ? `متأخر ${fmtMin(r.late)}` : '', r.early ? `انصراف مبكر ${fmtMin(r.early)}` : '',
+    r.missing ? 'لم يسجل انصراف' : '', r.stillIn ? 'ما زال في الدوام' : ''].filter(Boolean).join('، ');
+}
+let repData = [];
+function renderReport() {
+  $('#mPick').textContent = fmtMonth.format(repMonth);
+  repData = monthReport(repMonth).sort((a, b) => a.emp.name.localeCompare(b.emp.name, 'ar'));
+  const tot = repData.reduce((a, x) => ({ late: a.late + x.t.lateCount, abs: a.abs + x.t.absent, min: a.min + x.t.workedMin }), { late: 0, abs: 0, min: 0 });
+  $('#repSum').textContent = repData.length
+    ? `أيام الدوام: ${repData[0] ? Math.max(...repData.map(x => x.t.workDays)) : 0}  •  ساعات العمل: ${hm(tot.min)}  •  حالات التأخير: ${tot.late}  •  أيام الغياب: ${tot.abs}`
+    : '';
+  $('#repList').innerHTML = repData.length ? repData.map((x, i) => {
+    const t = x.t, pct = x.requiredMin ? Math.min(100, Math.round(t.workedMin / x.requiredMin * 100)) : 0;
+    return `<details class="rep"><summary>
+      <img class="av" alt="" src="${esc(x.emp.photo)}">
+      <div class="tx"><b>${esc(x.emp.name)}</b><span>${[x.emp.code, x.emp.dept].filter(Boolean).map(esc).join(' • ')}</span>
+        <div class="bar" title="نسبة ساعات العمل من المطلوب"><i style="width:${pct}%"></i></div></div>
+      <div class="kpis">
+        <div><b>${t.present}/${t.workDays}</b><span>حضور</span></div>
+        <div><b class="${t.absent ? 'bad' : ''}">${t.absent}</b><span>غياب</span></div>
+        <div><b>${hm(t.workedMin)}</b><span>ساعات من ${hm(x.requiredMin)}</span></div>
+        <div><b class="${t.lateCount ? 'warn' : ''}">${t.lateCount}</b><span>تأخير${t.lateMin ? ` (${hm(t.lateMin)})` : ''}</span></div>
+        <div><b class="${t.earlyCount ? 'warn' : ''}">${t.earlyCount}</b><span>انصراف مبكر${t.earlyMin ? ` (${hm(t.earlyMin)})` : ''}</span></div>
+        <div><b class="${t.missingOut ? 'warn' : ''}">${t.missingOut}</b><span>بدون انصراف</span></div>
+      </div></summary>
+      <div class="scroll"><table class="days-t"><thead><tr><th>اليوم</th><th>الحالة</th><th>الحضور</th><th>الانصراف</th><th>الساعات</th><th>ملاحظات</th></tr></thead><tbody>
+      ${x.rows.map(r => `<tr class="st-${r.status}"><td>${fmtDay.format(r.s)}</td><td>${STATUS[r.status]}</td>
+        <td>${r.firstIn ? fmtTime.format(r.firstIn) : '—'}</td><td>${r.lastOut ? fmtTime.format(r.lastOut) : '—'}</td>
+        <td class="num">${r.status === 'present' || r.status === 'offwork' ? hm(r.worked) : '—'}</td><td>${esc(dayNote(r))}</td></tr>`).join('') || '<tr><td colspan="6">لا توجد أيام بعد في هذا الشهر</td></tr>'}
+      </tbody></table></div>
+      <button class="btn mt" data-csv="${i}">تصدير تفاصيل ${esc(x.emp.name)} CSV</button>
+    </details>`;
+  }).join('') : '<div class="empty">لا يوجد موظفون مسجلون بعد.</div>';
+}
+const shiftMonth = n => { const d = new Date(repMonth); d.setMonth(d.getMonth() + n); repMonth = d.getTime(); renderReport(); };
+$('#mPrev').onclick = () => shiftMonth(-1);
+$('#mNext').onclick = () => shiftMonth(1);
+$('#mPick').onclick = () => { const i = $('#mInput'); i.value = dateKey(repMonth).slice(0, 7); i.showPicker ? i.showPicker() : i.click(); };
+$('#mInput').onchange = e => { if (!e.target.value) return; const [y, m] = e.target.value.split('-').map(Number); repMonth = new Date(y, m - 1, 1).getTime(); renderReport(); };
+const csvText = rows => '﻿' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+const monthKey = () => dateKey(repMonth).slice(0, 7);
+$('#repCsv').onclick = () => {
+  if (!repData.length) return toast('لا يوجد موظفون');
+  download(`monthly_report_${monthKey()}.csv`, csvText([
+    ['الاسم', 'الرقم الوظيفي', 'القسم', 'أيام الدوام', 'أيام الحضور', 'أيام الغياب', 'ساعات العمل', 'الساعات المطلوبة',
+      'مرات التأخير', 'مجموع التأخير (دقيقة)', 'مرات الانصراف المبكر', 'مجموع الانصراف المبكر (دقيقة)', 'أيام بدون انصراف'],
+    ...repData.map(x => [x.emp.name, x.emp.code, x.emp.dept || '', x.t.workDays, x.t.present, x.t.absent, hm(x.t.workedMin), hm(x.requiredMin),
+      x.t.lateCount, x.t.lateMin, x.t.earlyCount, x.t.earlyMin, x.t.missingOut]),
+  ]), 'text/csv');
+};
+$('#repList').onclick = e => {
+  const i = e.target.closest('[data-csv]')?.dataset.csv;
+  if (i === undefined) return;
+  const x = repData[+i];
+  download(`report_${x.emp.code}_${monthKey()}.csv`, csvText([
+    ['التاريخ', 'الحالة', 'الحضور', 'الانصراف', 'ساعات العمل', 'التأخير (دقيقة)', 'الانصراف المبكر (دقيقة)', 'ملاحظات'],
+    ...x.rows.map(r => [dateKey(r.s), STATUS[r.status], r.firstIn ? isoLocal(r.firstIn).slice(11, 16) : '', r.lastOut ? isoLocal(r.lastOut).slice(11, 16) : '',
+      r.worked != null ? hm(r.worked) : '', r.late || 0, r.early || 0, dayNote(r)]),
+  ]), 'text/csv');
 };
 
 // ------------------------------------------------------------ face models
