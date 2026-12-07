@@ -317,19 +317,90 @@ $('#csvBtn').onclick = () => {
 
 // ------------------------------------------------------------ face models
 let modelsReady = null;
+let loadPct = 0;
+function showLoad(pct) {
+  loadPct = pct;
+  $('#loading').textContent = `جاري تحميل نموذج الوجه… ${pct}%`;
+  if (!$('#cam').hidden && !cam.running) setStatus(`جاري تحميل نموذج التعرف على الوجه… ${pct}%`);
+}
+// Model weights: binary files from models/ (website), or the copy embedded in lib/models.js
+// when the page is opened straight from disk, where fetch() is not allowed.
+async function fetchWeights() {
+  const man = await (await fetch('models/manifest.json', { cache: 'no-cache' })).json();
+  const total = Object.values(man).reduce((s, m) => s + m.size, 0);
+  let done = 0;
+  const out = {};
+  for (const [net, m] of Object.entries(man)) {
+    const res = await fetch('models/' + m.file);
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${m.file}`);
+    const reader = res.body.getReader(), chunks = [];
+    let got = 0;
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      chunks.push(value); got += value.length;
+      showLoad(Math.min(99, Math.round((done + got) / total * 100)));
+    }
+    const buf = new Uint8Array(got);
+    let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+    if (got !== m.size) throw new Error(`incomplete ${m.file} (${got}/${m.size})`);
+    done += m.size;
+    out[net] = { weights: m.weights, buffer: buf.buffer };
+  }
+  return out;
+}
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => fail(new Error('cannot load ' + src));
+    document.head.appendChild(s);
+  });
+}
+async function embeddedWeights() {
+  if (!window.FACE_MODELS) await loadScript('lib/models.js');
+  const out = {};
+  for (const [net, m] of Object.entries(window.FACE_MODELS)) {
+    const bin = atob(m.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    out[net] = { weights: m.weights, buffer: bytes.buffer };
+    await sleep(0);
+  }
+  return out;
+}
+async function initNets(weights, backend) {
+  const tf = faceapi.tf;
+  if (!(await tf.setBackend(backend))) throw new Error('backend ' + backend + ' unavailable');
+  await tf.ready();
+  for (const [net, w] of Object.entries(weights)) {
+    try { faceapi.nets[net].dispose(); } catch { /* not loaded yet */ }
+    await faceapi.nets[net].loadFromWeightMap(tf.io.decodeWeights(w.buffer.slice(0), w.weights));
+  }
+  // Warm-up: run every network once so a backend that cannot run them fails here, not later.
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  c.getContext('2d').fillRect(0, 0, 160, 160);
+  await faceapi.detectAllFaces(c, detOpts());
+  await faceapi.nets.faceLandmark68Net.detectLandmarks(c);
+  await faceapi.nets.faceRecognitionNet.computeFaceDescriptor(c);
+}
 function loadModels() {
   if (!modelsReady) modelsReady = (async () => {
-    const tf = faceapi.tf;
-    try { await tf.setBackend('webgl'); } catch { /* falls back to cpu */ }
-    await tf.ready();
-    for (const [net, m] of Object.entries(window.FACE_MODELS)) {
-      const bin = atob(m.data), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      await faceapi.nets[net].loadFromWeightMap(tf.io.decodeWeights(bytes.buffer, m.weights));
-      await sleep(0);
+    showLoad(0);
+    let weights;
+    try { weights = await fetchWeights(); } catch (e) { console.warn('model fetch failed, using embedded copy', e); weights = await embeddedWeights(); }
+    showLoad(100);
+    let lastErr;
+    for (const backend of ['webgl', 'cpu']) {
+      try { await initNets(weights, backend); lastErr = null; break; }
+      catch (e) { console.warn('backend failed:', backend, e); lastErr = e; }
     }
+    if (lastErr) throw lastErr;
     $('#loading').hidden = true;
-  })().catch(e => { console.error(e); $('#loading').textContent = 'تعذر تحميل نموذج الوجه'; modelsReady = null; throw e; });
+  })().catch(e => {
+    console.error(e);
+    modelsReady = null;
+    $('#loading').textContent = 'تعذر تحميل نموذج الوجه';
+    throw e;
+  });
   return modelsReady;
 }
 const detOpts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 });
@@ -400,7 +471,9 @@ async function openCamera(mode, type) {
   $('#prog').hidden = mode !== 'enroll'; setProgress(0);
   drawOverlay('#ffffff');
   setStatus('جاري تحميل نموذج التعرف على الوجه…');
-  try { await loadModels(); } catch { return setStatus('تعذر تحميل نموذج التعرف على الوجه', true); }
+  try { await loadModels(); } catch (e) {
+    return setStatus('تعذر تحميل نموذج التعرف على الوجه. تأكد من الإنترنت ثم أغلق وأعد المحاولة.\n(' + (e && e.message || e) + ')', true);
+  }
   if ($('#cam').hidden) return;
   setStatus('جاري تشغيل الكاميرا…');
   try {
