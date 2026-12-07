@@ -33,6 +33,11 @@ def _conn(ip: str, port: int, password: int):
             conn.disconnect()
 
 
+def fit_name(name: str, limit: int = 24) -> str:
+    """Trim a name to the terminal's 24-byte UTF-8 field without cutting a letter in half."""
+    return name.strip().encode("utf-8")[:limit].decode("utf-8", errors="ignore").strip()
+
+
 def pull(ip: str, port: int = 4370, password: int = 0) -> dict:
     with _conn(ip, port, password) as c:
         users = [{"code": str(u.user_id), "name": (u.name or "").strip()} for u in c.get_users()]
@@ -56,7 +61,7 @@ def push_users(ip: str, port: int, password: int, users: list[dict]) -> int:
             code = str(u.get("code") or "").strip()
             if not code:
                 continue
-            name = str(u.get("name") or "")[:24]
+            name = fit_name(str(u.get("name") or ""))
             if code in existing:
                 old = existing[code]
                 c.set_user(uid=old.uid, name=name, privilege=old.privilege, password=old.password,

@@ -36,6 +36,9 @@ jobs:
       - name: Check code compiles
         run: python -m py_compile app.py zk_bridge.py
 
+      - name: Run tests (fake ZKTeco device, server security)
+        run: python tests/test_basma.py
+
       - name: Build icon
         run: python packaging/make_icon.py
 

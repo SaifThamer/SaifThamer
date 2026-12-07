@@ -111,11 +111,29 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(n) if n else b""
 
     def _local_only(self) -> bool:
-        host = (self.headers.get("Host") or "").split(":")[0]
+        """Only this machine's own window may talk to the server.
+
+        Host check: blocks DNS-rebinding. For writes, the Origin must be our own
+        page and the body must be JSON: a JSON request from another site needs a
+        CORS preflight, which this server never grants, so other web pages open
+        in the user's browser cannot drive the devices or change data.
+        """
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
         if host not in ("127.0.0.1", "localhost"):
             self._json({"error": "forbidden"}, 403)
             return False
+        if self.command in ("POST", "PUT"):
+            port = self.server.server_address[1]
+            origin = self.headers.get("Origin")
+            allowed = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if (origin is not None and origin not in allowed) or ctype != "application/json":
+                self._json({"error": "forbidden"}, 403)
+                return False
         return True
+
+    def do_OPTIONS(self):  # never grant cross-origin preflights
+        self._json({"error": "forbidden"}, 403)
 
     def do_GET(self):
         if not self._local_only():
