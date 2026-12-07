@@ -34,7 +34,7 @@ main{max-width:760px;margin:0 auto;padding:18px max(4vw,14px) 60px}
 .clock{background:linear-gradient(160deg,var(--pri),var(--pri2));color:#fff;border-radius:24px;padding:26px 20px;text-align:center;box-shadow:0 14px 30px -18px #0d3a80}
 .clock .t{font-size:clamp(44px,11vw,72px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
 .clock .d{opacity:.85;font-size:17px;margin-top:6px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:-18px;padding:0 12px;position:relative}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:-18px;padding:0 12px;position:relative}
 .stat{background:var(--card);border-radius:16px;padding:12px 6px;text-align:center;box-shadow:0 6px 18px -12px rgba(0,0,0,.35)}
 .stat b{display:block;font-size:28px;line-height:1.1}.stat span{color:var(--muted);font-size:14px}
 .punch{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
@@ -62,6 +62,17 @@ h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
 .row .tm{text-align:left;white-space:nowrap}.row .tm b{display:block;font-variant-numeric:tabular-nums}.row .tm span{color:var(--muted);font-size:13px}
 .badge{color:#fff;border-radius:10px;padding:3px 10px;font-weight:700;font-size:14px;flex:none;min-width:64px;text-align:center}
 .badge.IN{background:var(--ok)}.badge.OUT{background:var(--bad)}
+.flag{display:inline-block;font-style:normal;font-size:13px;font-weight:700;color:#9a5b00;background:#fff1d6;border-radius:8px;padding:1px 8px;margin-top:3px}
+.flag.off{color:var(--muted);background:var(--tint)}
+.note2{font-weight:700;margin:-4px 0 12px;color:#1f8a4c}.note2.warn{color:#b36b00}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lbl{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{cursor:pointer}.days input{position:absolute;opacity:0}
+.days span{display:inline-block;padding:8px 12px;border-radius:999px;border:1px solid var(--line);font-size:14px;min-height:40px}
+.days input:checked+span{background:var(--pri);color:#fff;border-color:var(--pri)}
+.days input:focus-visible+span{outline:3px solid #7fb2ff}
+#hours{margin-top:4px;font-size:15px;opacity:.9}
 .daybar{display:flex;align-items:center;gap:6px;background:var(--tint);border-radius:14px;padding:6px;margin-bottom:10px}
 .daybar .btn{background:transparent;flex:1;min-height:44px}.daybar .ib{color:var(--ink)}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
@@ -84,7 +95,7 @@ h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
 .result .msg{font-size:19px;font-weight:800;margin:12px 0}
 /* modal */
 .scrim{position:fixed;inset:0;background:rgba(5,12,28,.55);z-index:30;display:grid;place-items:center;padding:16px}
-.dlg{background:var(--card);color:var(--ink);border-radius:20px;padding:22px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.dlg{background:var(--card);color:var(--ink);border-radius:20px;padding:22px;width:min(420px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .dlg h3{margin:0 0 6px;font-size:20px}.dlg p{color:var(--muted);margin:4px 0 8px;font-size:15px}
 .dlg .acts{display:flex;gap:8px;justify-content:flex-start;margin-top:18px;flex-wrap:wrap}
 .pin{letter-spacing:.5em;text-align:center;font-size:24px!important}
@@ -93,7 +104,7 @@ h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#10213f;color:#fff;padding:12px 18px;border-radius:12px;z-index:40;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 #toast[hidden]{display:none}
 #loading{font-size:14px;opacity:.85}
-@media(max-width:520px){.btn.big{min-height:104px;font-size:20px}.stat b{font-size:22px}}
+@media(max-width:520px){.btn.big{min-height:104px;font-size:20px}.stat b{font-size:22px}.stats{gap:6px;padding:0 6px}.stat span{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 </style>
 </head>
@@ -107,10 +118,11 @@ h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
 
 <main>
   <section class="view" id="v-home">
-    <div class="clock"><div class="t" id="clockT">--:--</div><div class="d" id="clockD"></div></div>
+    <div class="clock"><div class="t" id="clockT">--:--</div><div class="d" id="clockD"></div><div id="hours"></div></div>
     <div class="stats">
       <div class="stat"><b id="sEmp" style="color:var(--pri)">0</b><span>الموظفون</span></div>
       <div class="stat"><b id="sIn" style="color:var(--ok)">0</b><span>حاضر اليوم</span></div>
+      <div class="stat"><b id="sLate" style="color:#b36b00">0</b><span>متأخر</span></div>
       <div class="stat"><b id="sAbs" style="color:var(--bad)">0</b><span>لم يحضر</span></div>
     </div>
     <div class="punch">
@@ -167,6 +179,7 @@ h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
     <img id="rPhoto" alt="">
     <h3 id="rName"></h3><p id="rInfo"></p>
     <div class="msg" id="rMsg"></div>
+    <div class="note2" id="rNote" hidden></div>
     <button class="btn pri wide" id="rDone">تم</button>
   </div>
 </div>
