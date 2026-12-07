@@ -74,7 +74,7 @@ h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
 #cam .top{position:relative;display:flex;align-items:center;color:#fff;padding:10px}
 #cam .top b{flex:1;text-align:center;font-size:21px}
 #cam .bottom{position:relative;margin-top:auto;padding:20px 20px 28px;text-align:center;color:#fff}
-#camStatus{font-size:22px;font-weight:700;min-height:2.4em;text-shadow:0 2px 8px #000}
+#camStatus{white-space:pre-line;overflow-wrap:anywhere;font-size:22px;font-weight:700;min-height:2.4em;text-shadow:0 2px 8px #000}
 .prog{height:10px;background:rgba(255,255,255,.25);border-radius:6px;overflow:hidden;margin:10px auto 0;max-width:420px}
 .prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
 .result{position:absolute;inset:auto 14px 18px;max-width:460px;margin:0 auto;background:#fff;color:#10213f;border-radius:22px;padding:22px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
@@ -174,7 +174,6 @@ h2{font-size:15px;color:var(--muted);margin:28px 4px 8px;font-weight:700}
 <div id="toast" hidden role="status"></div>
 
 <script src="lib/face-api.js"></script>
-<script src="lib/models.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
