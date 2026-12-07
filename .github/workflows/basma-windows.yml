@@ -7,6 +7,10 @@ on:
       - ".github/workflows/basma-windows.yml"
     tags:
       - "basma-v*"
+  pull_request:
+    paths:
+      - "basma/**"
+      - ".github/workflows/basma-windows.yml"
   workflow_dispatch:
 
 permissions:
