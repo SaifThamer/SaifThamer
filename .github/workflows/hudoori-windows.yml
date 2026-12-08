@@ -1,0 +1,50 @@
+name: Hudoori — Windows build
+
+on:
+  push:
+    paths:
+      - "hudoori/**"
+      - ".github/workflows/hudoori-windows.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: hudoori
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller pillow pytest
+
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests
+
+      - name: Build exe
+        run: |
+          python -m PyInstaller --noconfirm hudoori.spec
+          python -c "from PIL import Image; Image.open('assets/hudoori.png').save('dist/hudoori.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          Compress-Archive -Path dist/Hudoori/* -DestinationPath dist/Hudoori-portable.zip
+
+      - name: Build installer (Inno Setup)
+        continue-on-error: true
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hudoori-Windows
+          path: |
+            hudoori/dist/Hudoori-portable.zip
+            hudoori/dist/Hudoori-Setup-*.exe
