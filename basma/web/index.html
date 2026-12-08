@@ -127,6 +127,17 @@ tr:hover td{background:color-mix(in srgb,var(--panel) 60%,transparent)}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .sum td.n b{font-weight:600}
+.found{display:grid;gap:10px;margin:12px 0}
+.fd{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.fd h4{margin:0;font-size:16px}
+.fd .kv{grid-column:1/-1;margin-top:2px}
+.fd .pw{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.fd .pw .inp{width:160px}
+.busy{height:6px;border-radius:3px;background:var(--prs);overflow:hidden;margin:18px 0 8px}
+.busy i{display:block;height:100%;width:35%;background:var(--pr);border-radius:3px;animation:slide 1.2s ease-in-out infinite}
+@keyframes slide{from{transform:translateX(100%)}to{transform:translateX(-300%)}}
+.warn{color:var(--red)}
+.hero{display:grid;place-items:center;text-align:center;gap:10px;padding:36px 16px;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:sticky;height:auto;padding:10px 12px;z-index:5;flex-direction:row;align-items:center;gap:10px}.brand{padding:0}.brand small,.side .foot{display:none}.nav{flex-direction:row;overflow-x:auto}.nav a{flex:none;padding:8px 10px}.nav a span{font-size:14px}}
 @media(max-width:600px){h1{font-size:24px}.tl-row{grid-template-columns:96px minmax(0,1fr) 62px;gap:6px}.tl-axis{grid-template-columns:96px minmax(0,1fr) 62px;gap:6px}.tl-axis span:nth-child(even){display:none}.brand>div{display:none}.kpi.blue{grid-column:1/-1}.fg{grid-template-columns:1fr}table{font-size:13px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px}.stack td::before{content:attr(data-l);color:var(--mut)}.stack td.ops::before{content:none}}
@@ -324,9 +335,9 @@ V.shifts=()=>head('الورديات وجداول الدوام','حدّد أوق�
   return`<section class="card"><h2>${esc(s.name)}</h2><div style="font-size:24px;font-weight:700;font-variant-numeric:tabular-nums" dir="ltr">${esc(s.end)} ← ${esc(s.start)}</div><div class="ring">${seg}</div><div class="ring-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><dl class="kv"><dt>مدة الدوام</dt><dd>${dur((night?en+1440:en)-st)}${night?' · ليلية':''}</dd><dt>سماح التأخير</dt><dd>${+s.grace||0} دقيقة</dd><dt>سماح الخروج المبكر</dt><dd>${+s.earlyGrace||0} دقيقة</dd><dt>يحتسب الإضافي بعد</dt><dd>${+s.otAfter||0} دقيقة</dd><dt>الموظفون</dt><dd>${S.emps.filter(e=>e.shift==s.id).length}</dd></dl><div class="acts" style="margin-top:14px"><button class="btn s" data-act="editShift" data-id="${s.id}">تعديل</button><button class="btn s d" data-act="delShift" data-id="${s.id}">حذف</button></div></section>`}).join('')}</div>`;
 const shiftFields=[{k:'name',label:'اسم الوردية',req:1,w:1},{k:'start',label:'وقت الدخول',type:'time',req:1},{k:'end',label:'وقت الخروج',type:'time',req:1},{k:'grace',label:'سماح التأخير (دقيقة)',type:'number',def:10},{k:'earlyGrace',label:'سماح الخروج المبكر (دقيقة)',type:'number',def:5},{k:'otAfter',label:'يحتسب الإضافي بعد (دقيقة)',type:'number',def:30,w:1}];
 
-V.devices=()=>head('أجهزة البصمة','اتصال مباشر عبر الشبكة أو استيراد ملف الفلاشة',`<button class="btn" data-act="importDat">استيراد ملف من الفلاشة (USB)</button><button class="btn p" data-act="addDev">إضافة جهاز</button>`)+
+V.devices=()=>head('أجهزة البصمة','اتصال مباشر عبر الشبكة أو استيراد ملف الفلاشة',`<button class="btn" data-act="importDat">استيراد ملف من الفلاشة (USB)</button><button class="btn" data-act="addDev">إضافة يدوية</button><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button>`)+
   (API.server?'':`<div class="info">أنت تستخدم نسخة المتصفح. الاتصال المباشر بالأجهزة يعمل في نسخة ويندوز المثبّتة. هنا يمكنك استيراد ملف السجلات من الفلاشة، مثل <code>1_attlog.dat</code>.</div>`)+
-  `<div class="cards">${S.devices.map(d=>`<section class="card"><div class="dev"><svg viewBox="0 0 62 80" width="62" height="80"><rect x="4" y="2" width="54" height="76" rx="8" fill="var(--side)"/><rect x="11" y="9" width="40" height="24" rx="3" fill="var(--prs)"/><text x="31" y="25" text-anchor="middle" font-size="9" fill="var(--pr)" font-family="sans-serif">${hhmm(new Date().getHours()*60+new Date().getMinutes())}</text><ellipse cx="31" cy="56" rx="11" ry="13" fill="#9fb9d4"/><path d="M25 56c0-4 2.5-7 6-7s6 3 6 7M28 62c.5-2 .8-4 .8-6a2.2 2.2 0 014.4 0c0 3-.3 5-1 7" stroke="var(--side)" stroke-width="1.4" fill="none"/></svg><div><h2 style="margin-bottom:4px">${esc(d.name)}</h2><div class="sub"><span class="dot ${d.ok?'ok':''}"></span>${esc(d.model||'')} · ${esc(d.location||'')}</div><dl class="kv"><dt>العنوان</dt><dd dir="ltr" style="text-align:right">${esc(d.ip)}:${esc(d.port)}</dd><dt>آخر مزامنة</dt><dd>${esc(d.lastSync||'لم تتم')}</dd>${d.info?`<dt>آخر نتيجة</dt><dd>${esc(d.info)}</dd>`:''}</dl></div></div><div class="acts" style="margin-top:14px"><button class="btn s p" data-act="sync" data-id="${d.id}">سحب البصمات</button><button class="btn s" data-act="devTime" data-id="${d.id}">ضبط الوقت</button><button class="btn s" data-act="editDev" data-id="${d.id}">تعديل</button><button class="btn s d" data-act="delDev" data-id="${d.id}">حذف</button></div></section>`).join('')||'<p class="empty">لم تُضف أجهزة بعد.</p>'}</div>`;
+  `<div class="cards">${S.devices.map(d=>`<section class="card"><div class="dev"><svg viewBox="0 0 62 80" width="62" height="80"><rect x="4" y="2" width="54" height="76" rx="8" fill="var(--side)"/><rect x="11" y="9" width="40" height="24" rx="3" fill="var(--prs)"/><text x="31" y="25" text-anchor="middle" font-size="9" fill="var(--pr)" font-family="sans-serif">${hhmm(new Date().getHours()*60+new Date().getMinutes())}</text><ellipse cx="31" cy="56" rx="11" ry="13" fill="#9fb9d4"/><path d="M25 56c0-4 2.5-7 6-7s6 3 6 7M28 62c.5-2 .8-4 .8-6a2.2 2.2 0 014.4 0c0 3-.3 5-1 7" stroke="var(--side)" stroke-width="1.4" fill="none"/></svg><div><h2 style="margin-bottom:4px">${esc(d.name)}</h2><div class="sub"><span class="dot ${d.ok?'ok':''}"></span>${esc([d.model,d.location].filter(Boolean).join(' · ')||'—')}</div><dl class="kv"><dt>العنوان</dt><dd dir="ltr" style="text-align:right">${esc(d.ip)}:${esc(d.port)}</dd>${d.serial?`<dt>الرقم التسلسلي</dt><dd dir="ltr" style="text-align:right">${esc(d.serial)}</dd>`:''}${d.firmware?`<dt>النظام</dt><dd dir="ltr" style="text-align:right">${esc(d.firmware)}</dd>`:''}${d.users!=null?`<dt>المسجّلون</dt><dd>${esc(d.users)} مستخدم · ${esc(d.records??0)} حركة</dd>`:''}<dt>آخر مزامنة</dt><dd>${esc(d.lastSync||'لم تتم')}</dd>${d.info?`<dt>آخر نتيجة</dt><dd>${esc(d.info)}</dd>`:''}</dl></div></div><div class="acts" style="margin-top:14px"><button class="btn s p" data-act="sync" data-id="${d.id}">سحب البصمات</button><button class="btn s" data-act="testDev" data-id="${d.id}">اختبار الاتصال</button><button class="btn s" data-act="devTime" data-id="${d.id}">ضبط الوقت</button><button class="btn s" data-act="editDev" data-id="${d.id}">تعديل</button><button class="btn s d" data-act="delDev" data-id="${d.id}">حذف</button></div></section>`).join('')||`<div class="hero" style="grid-column:1/-1"><h2 style="margin:0">لم تُضف أجهزة بعد</h2><p class="sub" style="margin:0">يبحث البرنامج في شبكتك عن أجهزة البصمة ويجلب عنوان كل جهاز وبيانات الاتصال به تلقائياً.</p><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button></div>`}</div>`;
 const devFields=[{k:'name',label:'اسم الجهاز',req:1,w:1},{k:'ip',label:'عنوان IP',req:1,ltr:1},{k:'port',label:'المنفذ',type:'number',def:4370},{k:'model',label:'الموديل'},{k:'location',label:'الموقع'},{k:'password',label:'كلمة سر الاتصال (Comm Key)',type:'number',def:0,w:1}];
 
 V.punches=()=>{
@@ -389,7 +400,7 @@ function bindView(v){
 }
 window.addEventListener('hashchange',render);
 
-async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({error:'استجابة غير صالحة'}));if(!r.ok||j.error)throw new Error(j.error||'فشل الطلب');return j}
+async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({error:'استجابة غير صالحة'}));if(!r.ok||j.error){const e=new Error(j.error||'فشل الطلب');e.auth=!!j.auth;throw e}return j}
 function mergePunches(recs,src,dev){const have=new Set(S.punches.map(p=>p.code+'|'+p.ts));let n=0;for(const x of recs){const k=x.code+'|'+x.ts;if(have.has(k))continue;have.add(k);S.punches.push({id:nid(),code:x.code,ts:x.ts,src,dev});n++}return n}
 async function syncDev(d,quiet){
   if(!API.server){toast('الاتصال المباشر متاح في نسخة ويندوز المثبّتة. استخدم استيراد ملف USB.');return 0}
@@ -398,8 +409,35 @@ async function syncDev(d,quiet){
     const n=mergePunches(j.records,'device',d.id);let nu=0;
     for(const u of j.users||[])if(!empByCode(u.code)){S.emps.push({id:nid(),code:u.code,name:u.name||('موظف '+u.code),title:'',dept:S.depts[0]?.id||0,shift:S.shifts[0]?.id||0,phone:'',hired:''});nu++}
     d.ok=true;d.lastSync=today()+' '+clk(nowMin());d.info=`${n} حركة جديدة${nu?' · '+nu+' موظف جديد':''}`;save();render();toast(d.name+': '+d.info);return n}
-  catch(e){d.ok=false;d.info='فشل: '+e.message;save();render();toast(d.name+': '+e.message);return 0}
+  catch(e){
+    if(!e.auth&&d.serial&&!d._retry){try{toast('لم يستجب '+d.name+'، جارٍ البحث عنه في الشبكة…');const j=await api('api/device/scan',{});if(autoFix(j.devices)){d._retry=1;const n=await syncDev(d,quiet);delete d._retry;return n}}catch{}}
+    d.ok=false;d.info='فشل: '+e.message;save();render();toast(d.name+': '+e.message);return 0}
 }
+const devLabel=d=>d.name||d.model||'جهاز ZKTeco';
+const savedFor=d=>S.devices.find(x=>(d.serial&&x.serial==d.serial)||x.ip==d.ip);
+function applyInfo(dev,d){for(const k of['serial','firmware','mac','users','fingers','records','model'])if(d[k]!=null&&d[k]!=='')dev[k]=d[k];if(!dev.model&&d.name)dev.model=d.name}
+function autoFix(list){let n=0;for(const d of list){if(!d.serial)continue;const x=S.devices.find(v=>v.serial==d.serial)||S.devices.find(v=>!v.serial&&v.ip==d.ip&&+v.port==+d.port);if(x){if(x.ip!=d.ip||+x.port!=+d.port){x.ip=d.ip;x.port=d.port;n++}applyInfo(x,d)}}if(n){save();toast(`تم تحديث عنوان ${n} جهاز تغيّر عنوانه في الشبكة`)}return n}
+function scanView(st){
+  const sc=V.scan||{};let body='';
+  if(st=='busy')body=`<p>جارٍ فحص الشبكة بحثاً عن أجهزة البصمة… قد يستغرق ذلك حتى 30 ثانية.</p><div class="busy"><i></i></div>`;
+  else if(st&&st.err)body=`<p class="warn">${esc(st.err)}</p>`;
+  else{const ds=sc.devices||[];
+    body=`<p class="sub" style="margin:0">فُحصت الشبكة ${esc((sc.networks||[]).join('، '))} · ${ds.length?`عُثر على ${ds.length} جهاز`:'لم يُعثر على أجهزة'}</p>`+
+    (ds.length?`<div class="found">${ds.map((d,i)=>{const sv=savedFor(d);const drift=d.clock_drift_sec;
+      return`<div class="fd"><div><h4>${esc(devLabel(d))}</h4><div class="sub" dir="ltr" style="text-align:right">${esc(d.ip)}:${esc(d.port)} · ${esc(d.protocol||'TCP')}</div></div><div>${sv?'<span class="chip present">مضاف</span>':d.needs_password?'<span class="chip late">يحتاج كلمة سر</span>':`<button class="btn s p" data-act="addFound" data-i="${i}">إضافة</button>`}</div>
+      ${d.needs_password&&!sv?`<div class="pw"><input class="inp" id="pw_${i}" type="number" inputmode="numeric" placeholder="Comm Key" aria-label="كلمة سر الاتصال"><button class="btn s" data-act="pwFound" data-i="${i}">اتصال وإضافة</button></div>`:''}
+      <dl class="kv">${d.serial?`<dt>الرقم التسلسلي</dt><dd dir="ltr" style="text-align:right">${esc(d.serial)}</dd>`:''}${d.model?`<dt>الموديل</dt><dd>${esc(d.model)}</dd>`:''}${d.firmware?`<dt>النظام</dt><dd dir="ltr" style="text-align:right">${esc(d.firmware)}</dd>`:''}${d.mac?`<dt>MAC</dt><dd dir="ltr" style="text-align:right">${esc(d.mac)}</dd>`:''}${d.users!=null?`<dt>المسجّلون</dt><dd>${esc(d.users)} مستخدم · ${esc(d.fingers??0)} بصمة · ${esc(d.records??0)} حركة</dd>`:''}${drift!=null&&Math.abs(drift)>60?`<dt>الوقت</dt><dd class="warn">ساعة الجهاز مختلفة ${dur(Math.abs(drift)/60)} عن الكمبيوتر</dd>`:''}${d.error?`<dt>ملاحظة</dt><dd class="warn">${esc(d.error)}</dd>`:''}</dl></div>`}).join('')}</div>`:
+    `<div class="info" style="margin-top:12px">تأكد أن الجهاز يعمل ومتصل بكابل الشبكة أو بالواي فاي نفسه، وأن عنوانه ضمن نطاق شبكة الكمبيوتر. إن كان الجهاز على نطاق آخر فاكتبه أدناه، أو أضفه يدوياً من القائمة: الجهاز ← Comm ← Ethernet.</div>`)}
+  $('#dlg').innerHTML=`<h3>البحث عن أجهزة البصمة</h3>${body}${st=='busy'?'':`<div class="bar-tools" style="margin-top:14px"><input class="inp grow" id="scanNet" dir="ltr" placeholder="192.168.10.0/24" value="${esc(V.scanNet||'')}" aria-label="نطاق شبكة آخر"><button class="btn" data-act="scanAgain">بحث مجدداً</button></div><div class="acts"><button class="btn" type="button" id="mc">إغلاق</button></div>`}`;
+  $('#modal').hidden=false;const c=$('#mc');if(c)c.onclick=()=>{closeM();render()};
+}
+async function scanDevices(){
+  if(!API.server)return toast('البحث التلقائي متاح في نسخة ويندوز المثبّتة');
+  scanView('busy');
+  try{const nets=(V.scanNet||'').split(/[\s,،]+/).filter(Boolean);V.scan=await api('api/device/scan',{networks:nets});autoFix(V.scan.devices);scanView()}
+  catch(e){scanView({err:e.message})}
+}
+function addFound(d){mutate(()=>{const dev={id:nid(),name:devLabel(d),ip:d.ip,port:d.port,model:d.model||'',location:'',password:d.password||0,ok:true,lastSync:''};applyInfo(dev,d);S.devices.push(dev)},'تمت إضافة '+devLabel(d));scanView()}
 function readFile(accept,cb){const f=$('#fileIn');f.accept=accept;f.value='';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>cb(String(r.result),file.name);r.readAsText(file)};f.click()}
 function download(name,text,mime){
   if(API.server){api('api/export',{name,content:text}).then(j=>toast('تم الحفظ في: '+j.path)).catch(e=>toast(e.message));return}
@@ -422,6 +460,15 @@ document.addEventListener('click',async ev=>{
   if(a=='addDev'||a=='editDev'){const d=a=='editDev'?find(S.devices):null;form(d?'تعديل جهاز':'إضافة جهاز',devFields,d||{port:4370},o=>{if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(o.ip))return'عنوان IP غير صحيح';mutate(()=>d?Object.assign(d,o):S.devices.push({id:nid(),...o}),'تم حفظ الجهاز')})}
   if(a=='delDev')confirmBox('حذف هذا الجهاز من القائمة؟',()=>mutate(()=>S.devices=S.devices.filter(x=>x.id!=id),'تم حذف الجهاز'));
   if(a=='sync')syncDev(find(S.devices));
+  if(a=='scan')scanDevices();
+  if(a=='scanAgain'){V.scanNet=$('#scanNet').value.trim();scanDevices()}
+  if(a=='addFound')addFound(V.scan.devices[+b.dataset.i]);
+  if(a=='pwFound'){const i=+b.dataset.i,d=V.scan.devices[i],pw=+($('#pw_'+i).value||0);b.disabled=true;b.textContent='جارٍ الاتصال…';
+    try{const info=await api('api/device/info',{ip:d.ip,port:d.port,password:pw});V.scan.devices[i]={...d,...info,needs_password:false};addFound(V.scan.devices[i])}
+    catch(e){b.disabled=false;b.textContent='اتصال وإضافة';toast(e.auth?'كلمة سر الاتصال غير صحيحة':e.message)}}
+  if(a=='testDev'){if(!API.server)return toast('متاح في نسخة ويندوز المثبّتة');const d=find(S.devices);toast('جارٍ الاتصال بـ '+d.name+'…');
+    try{const info=await api('api/device/info',{ip:d.ip,port:d.port,password:d.password||0});applyInfo(d,info);d.ok=true;d.info='الاتصال ناجح'+(info.clock_drift_sec!=null&&Math.abs(info.clock_drift_sec)>60?' · ساعة الجهاز تحتاج ضبطاً':'');save();render();toast(d.name+': '+d.info)}
+    catch(e){d.ok=false;d.info='فشل: '+e.message;save();render();toast(e.message)}}
   if(a=='syncAll'){if(!API.server){location.hash='devices';return syncDev({})}let t=0;for(const d of S.devices)t+=await syncDev(d,true);toast('اكتملت المزامنة: '+t+' حركة جديدة')}
   if(a=='devTime'){if(!API.server)return toast('متاح في نسخة ويندوز المثبّتة');const d=find(S.devices);try{await api('api/device/time',{ip:d.ip,port:d.port,password:d.password||0});toast('تم ضبط وقت '+d.name)}catch(e){toast(e.message)}}
   if(a=='uploadUsers'){if(!API.server)return toast('متاح في نسخة ويندوز المثبّتة');for(const d of S.devices){try{const j=await api('api/device/users',{ip:d.ip,port:d.port,password:d.password||0,users:S.emps.map(e=>({code:e.code,name:e.name}))});toast(d.name+': تم رفع '+j.count+' موظف')}catch(e){toast(d.name+': '+e.message)}}}

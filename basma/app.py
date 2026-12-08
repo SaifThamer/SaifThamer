@@ -173,6 +173,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/device/sync":
                 return self._json(zk_bridge.pull(body["ip"], int(body.get("port") or 4370),
                                                  int(body.get("password") or 0)))
+            if self.path == "/api/device/scan":
+                nets = [str(n).strip() for n in body.get("networks") or [] if str(n).strip()]
+                return self._json(zk_bridge.scan(nets or None, int(body.get("port") or 4370)))
+            if self.path == "/api/device/info":
+                return self._json(zk_bridge.device_info(body["ip"], int(body.get("port") or 4370),
+                                                        int(body.get("password") or 0)))
             if self.path == "/api/device/time":
                 zk_bridge.set_time(body["ip"], int(body.get("port") or 4370), int(body.get("password") or 0))
                 return self._json({"ok": True})
@@ -189,8 +195,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/open-data":
                 open_folder(DATA)
                 return self._json({"ok": True})
+        except zk_bridge.AuthError as e:
+            return self._json({"error": str(e), "auth": True}, 401)
         except zk_bridge.DeviceError as e:
             return self._json({"error": str(e)}, 502)
+        except ValueError as e:  # bad IP / network text from the form
+            return self._json({"error": f"قيمة غير صالحة: {e}"}, 400)
         except Exception as e:  # noqa: BLE001
             return self._json({"error": f"خطأ: {e}"}, 500)
         self._json({"error": "not found"}, 404)

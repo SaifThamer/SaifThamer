@@ -1,28 +1,50 @@
 """Talk to ZKTeco terminals (MB360, K40, F18, iClock, …) over TCP/UDP 4370 via pyzk."""
 from __future__ import annotations
 
+import ipaddress
+import socket
+import struct
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime
+
+DEFAULT_PORT = 4370
+CMD_CONNECT, CMD_EXIT, ACK_OK, ACK_UNAUTH = 1000, 1001, 2000, 2005
+USHRT_MAX = 65535
 
 
 class DeviceError(Exception):
     pass
 
 
-@contextmanager
-def _conn(ip: str, port: int, password: int):
+class AuthError(DeviceError):
+    pass
+
+
+def _is_auth_error(e: Exception) -> bool:
+    return "unauth" in str(e).lower()
+
+
+def _open(ip: str, port: int, password: int, timeout: int = 10):
+    """Connect over TCP, then UDP for older firmware. Raises AuthError for a wrong Comm Key."""
     try:
         from zk import ZK  # type: ignore
     except ImportError as e:
         raise DeviceError("مكتبة pyzk غير مثبتة") from e
-    conn = None
-    try:
-        conn = ZK(ip, port=port, timeout=10, password=password, force_udp=False, ommit_ping=True).connect()
-    except Exception as e:  # noqa: BLE001
-        try:  # older firmware only answers on UDP
-            conn = ZK(ip, port=port, timeout=10, password=password, force_udp=True, ommit_ping=True).connect()
-        except Exception:  # noqa: BLE001
-            raise DeviceError(f"تعذّر الاتصال بالجهاز {ip}:{port} — تأكد من الشبكة وكلمة سر الاتصال ({e})") from e
+    first: Exception | None = None
+    for udp in (False, True):
+        try:
+            return ZK(ip, port=port, timeout=timeout, password=password, force_udp=udp, ommit_ping=True).connect()
+        except Exception as e:  # noqa: BLE001
+            if _is_auth_error(e):
+                raise AuthError(f"الجهاز {ip} يطلب كلمة سر اتصال (Comm Key) صحيحة") from e
+            first = first or e
+    raise DeviceError(f"تعذّر الاتصال بالجهاز {ip}:{port} — تأكد أنه يعمل وعلى نفس الشبكة ({first})")
+
+
+@contextmanager
+def _conn(ip: str, port: int, password: int):
+    conn = _open(ip, port, password)
     try:
         conn.disable_device()
         yield conn
@@ -71,3 +93,177 @@ def push_users(ip: str, port: int, password: int, users: list[dict]) -> int:
                 next_uid += 1
             n += 1
     return n
+
+
+# ---------------------------------------------------------------- discovery
+
+def _checksum(buf: bytes) -> int:
+    """ZKTeco packet checksum (16-bit one's-complement style, as in the vendor SDK)."""
+    total, n = 0, len(buf)
+    for i in range(0, n - 1, 2):
+        total += buf[i] | (buf[i + 1] << 8)
+        if total > USHRT_MAX:
+            total -= USHRT_MAX
+    if n % 2:
+        total += buf[-1]
+    while total > USHRT_MAX:
+        total -= USHRT_MAX
+    total = ~total
+    while total < 0:
+        total += USHRT_MAX
+    return total & 0xFFFF
+
+
+def _packet(command: int, session: int = 0, data: bytes = b"") -> bytes:
+    reply = USHRT_MAX - 1  # the SDK checksums the pre-increment id, then sends it wrapped to 0
+    chk = _checksum(struct.pack("<4H", command, 0, session, reply) + data)
+    return struct.pack("<4H", command, chk, session, 0) + data
+
+
+def _tcp_wrap(pkt: bytes) -> bytes:
+    return struct.pack("<HHI", 0x5050, 0x7D82, len(pkt)) + pkt  # bytes 50 50 82 7D, as the SDK sends
+
+
+def parse_reply(raw: bytes, tcp: bool) -> tuple[int, int] | None:
+    """Return (reply code, session id) if raw looks like a ZK reply."""
+    if tcp:
+        if len(raw) < 16 or raw[:4] != b"\x50\x50\x82\x7d":
+            return None
+        raw = raw[8:]
+    if len(raw) < 8:
+        return None
+    code, _chk, session, _rep = struct.unpack("<4H", raw[:8])
+    return (code, session) if code in (ACK_OK, ACK_UNAUTH) else None
+
+
+def local_networks() -> list[ipaddress.IPv4Network]:
+    """The /24 networks of this computer's private IPv4 addresses."""
+    ips: set[str] = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except OSError:
+        pass
+    for probe in ("10.255.255.255", "192.168.255.255", "172.31.255.255"):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try:  # no packet is sent: this only asks the OS which interface would be used
+                s.connect((probe, 1))
+                ips.add(s.getsockname()[0])
+            except OSError:
+                pass
+    nets = []
+    for ip in sorted(ips):
+        addr = ipaddress.IPv4Address(ip)
+        if addr.is_private and not addr.is_loopback and not addr.is_link_local:
+            net = ipaddress.IPv4Network(f"{ip}/24", strict=False)
+            if net not in nets:
+                nets.append(net)
+    return nets
+
+
+def _probe_tcp(ip: str, port: int, timeout: float) -> dict | None:
+    try:
+        with socket.create_connection((ip, port), timeout=timeout) as s:
+            s.settimeout(timeout * 3)
+            s.sendall(_tcp_wrap(_packet(CMD_CONNECT)))
+            got = parse_reply(s.recv(1024), tcp=True)
+            if not got:
+                return None
+            if got[0] == ACK_OK:
+                s.sendall(_tcp_wrap(_packet(CMD_EXIT, got[1])))
+            return {"ip": ip, "port": port, "protocol": "TCP", "needs_password": got[0] == ACK_UNAUTH}
+    except OSError:
+        return None
+
+
+def _probe_udp(hosts: list[str], port: int, wait: float) -> dict[str, dict]:
+    found: dict[str, dict] = {}
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        pkt = _packet(CMD_CONNECT)
+        for h in hosts:
+            try:
+                s.sendto(pkt, (h, port))
+            except OSError:
+                pass
+        s.settimeout(0.2)
+        end = datetime.now().timestamp() + wait
+        while datetime.now().timestamp() < end:
+            try:
+                raw, (ip, _p) = s.recvfrom(1024)
+            except OSError:
+                continue
+            got = parse_reply(raw, tcp=False)
+            if got and ip not in found:
+                if got[0] == ACK_OK:
+                    try:
+                        s.sendto(_packet(CMD_EXIT, got[1]), (ip, port))
+                    except OSError:
+                        pass
+                found[ip] = {"ip": ip, "port": port, "protocol": "UDP", "needs_password": got[0] == ACK_UNAUTH}
+    return found
+
+
+def device_info(ip: str, port: int = DEFAULT_PORT, password: int = 0) -> dict:
+    """Everything needed to connect, read from the terminal itself."""
+    conn = _open(ip, port, password, timeout=6)
+    info: dict = {"ip": ip, "port": port, "password": password, "needs_password": False}
+    try:
+        for key, fn in (("serial", "get_serialnumber"), ("name", "get_device_name"), ("model", "get_platform"),
+                        ("firmware", "get_firmware_version"), ("mac", "get_mac")):
+            try:
+                info[key] = str(getattr(conn, fn)() or "").strip()
+            except Exception:  # noqa: BLE001  (not every firmware answers every query)
+                info[key] = ""
+        try:
+            conn.read_sizes()
+            info.update(users=conn.users, fingers=conn.fingers, records=conn.records,
+                        users_cap=getattr(conn, "users_cap", 0), records_cap=getattr(conn, "rec_cap", 0))
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            t = conn.get_time()
+            info["device_time"] = t.strftime("%Y-%m-%d %H:%M:%S")
+            info["clock_drift_sec"] = int((t - datetime.now()).total_seconds())
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            net = conn.get_network_params()
+            info.update(mask=net.get("mask", ""), gateway=net.get("gateway", ""))
+        except Exception:  # noqa: BLE001
+            pass
+    finally:
+        try:
+            conn.disconnect()
+        except Exception:  # noqa: BLE001
+            pass
+    return info
+
+
+def scan(networks: list[str] | None = None, port: int = DEFAULT_PORT, timeout: float = 0.6) -> dict:
+    """Find ZKTeco terminals on the local /24 networks (or the ones given) and read their details."""
+    nets = [ipaddress.IPv4Network(n, strict=False) for n in networks] if networks else local_networks()
+    if not nets:
+        raise DeviceError("لم يُعثر على شبكة محلية. تأكد أن الكمبيوتر متصل بالشبكة")
+    hosts = [str(h) for n in nets for h in n.hosts()][:4096]
+    found = _probe_udp(hosts + [str(n.broadcast_address) for n in nets], port, wait=1.5)
+    with ThreadPoolExecutor(max_workers=128) as pool:
+        for r in pool.map(lambda h: _probe_tcp(h, port, timeout), hosts):
+            if r:
+                found[r["ip"]] = r  # prefer TCP when a device answers both
+    devices = []
+
+    def detail(d: dict) -> dict:
+        if d["needs_password"]:
+            return d
+        try:
+            return {**d, **device_info(d["ip"], port)}
+        except AuthError:
+            return {**d, "needs_password": True}
+        except DeviceError as e:
+            return {**d, "error": str(e)}
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        devices = list(pool.map(detail, found.values()))
+    devices.sort(key=lambda d: ipaddress.IPv4Address(d["ip"]))
+    return {"networks": [str(n) for n in nets], "devices": devices}
