@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>بصمة برو</title>
-<meta name="claude:search" content="An Arabic right-to-left time and attendance management app for fingerprint terminals. Manage employees, departments, shifts, devices, punch logs, leaves and holidays, and produce daily, monthly and per-employee time-card reports. A deep blue sidebar with a white workspace and a live clock-card timeline of today's attendance, similar to classic biometric attendance software.">
+<meta name="claude:search" content="An Arabic right-to-left time and attendance management app for fingerprint terminals. Manage employees, departments, shifts, devices, punch logs, leaves and holidays, and produce daily, monthly and per-employee time-card reports. A deep blue sidebar with a white workspace and a live clock-card timeline of today's attendance, similar to classic biometric attendance software. Includes sign-in with roles, employee photos, fingerprint template backup, charts and printable reports with signatures.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -54,10 +54,10 @@ h2{font-size:17px;margin:0 0 12px;font-weight:600}
 .kpi.red b{color:var(--red)}
 .grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
 .stackcol{display:grid;gap:16px}
-.tl-axis{display:grid;grid-template-columns:140px minmax(0,1fr) 74px;gap:10px;color:var(--mut);font-size:12px;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.tl-axis{display:grid;grid-template-columns:170px minmax(0,1fr) 74px;gap:10px;color:var(--mut);font-size:12px;margin-bottom:6px;font-variant-numeric:tabular-nums}
 .tl-axis div{position:relative;height:16px}
 .tl-axis span{position:absolute;transform:translateX(50%);white-space:nowrap}
-.tl-row{display:grid;grid-template-columns:140px minmax(0,1fr) 74px;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+.tl-row{display:grid;grid-template-columns:170px minmax(0,1fr) 74px;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
 .tl-name{font-size:13px;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tl-name small{display:block;color:var(--mut);font-size:12px}
 .track{position:relative;height:22px;background:repeating-linear-gradient(to left,var(--line) 0 1px,transparent 1px var(--g,10%))}
@@ -137,25 +137,80 @@ tr:hover td{background:color-mix(in srgb,var(--panel) 60%,transparent)}
 .busy i{display:block;height:100%;width:35%;background:var(--pr);border-radius:3px;animation:slide 1.2s ease-in-out infinite}
 @keyframes slide{from{transform:translateX(100%)}to{transform:translateX(-300%)}}
 .warn{color:var(--red)}
+.gate{position:fixed;inset:0;z-index:40;background:var(--side);display:grid;place-items:center;padding:16px;overflow:auto}
+.gate[hidden]{display:none}
+.gate .dlg{width:min(420px,100%);max-height:none}
+.gate .logo{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.gate .logo img,.brand img{width:40px;height:40px;object-fit:contain;border-radius:9px;background:#fff;flex:none}
+.gate .logo b{font-size:20px;display:block}
+.gate label{display:grid;gap:4px;font-size:13px;color:var(--mut);margin-bottom:12px}
+.gate .inp{width:100%;color:var(--ink)}
+.gate .btn.p{width:100%;justify-content:center;min-height:44px}
+.gate .lnk{background:none;border:0;color:var(--pr);cursor:pointer;padding:8px 0;margin-top:6px;font-size:14px}
+.code{direction:ltr;font:700 26px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-align:center;background:var(--prs);border-radius:10px;padding:16px;margin:12px 0;user-select:all}
+.me{display:grid;gap:6px;padding:10px 8px;border-top:1px solid rgba(255,255,255,.15);margin-top:auto;font-size:13px}
+.me b{font-size:14px}
+.me span{opacity:.75}
+.me div{display:flex;gap:6px;flex-wrap:wrap}
+.me button{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:7px;padding:6px 10px;cursor:pointer;font-size:13px;min-height:32px}
+.me button:hover{background:rgba(255,255,255,.22)}
+.av{width:32px;height:32px;border-radius:50%;flex:none;object-fit:cover;display:inline-grid;place-items:center;font-size:13px;font-weight:600;background:var(--prs);color:var(--pr);vertical-align:middle}
+.av.lg{width:72px;height:72px;font-size:24px}
+.who{display:flex;align-items:center;gap:10px}
+.who small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+.fp{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.fp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.fp.none{color:var(--mut)}
+details.grp>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:10px 0 6px;font-weight:600;border-top:1px solid var(--line)}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::before{content:"▾";color:var(--mut);margin-inline-end:6px}
+details.grp:not([open])>summary::before{content:"◂"}
+details.grp>summary span{color:var(--mut);font-weight:400;font-size:13px}
+.tl-name{display:flex;align-items:center;gap:8px}
+.tl-name .av{width:26px;height:26px;font-size:11px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-bottom:14px}
+.hb{display:grid;gap:7px}
+.hb div{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb p{margin:0;height:12px;background:var(--panel);border-radius:3px;overflow:hidden}
+.hb p i{display:block;height:100%;background:var(--pr)}
+.hb.red p i{background:var(--red)}
+.hb b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cols{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:6px}
+.cols i{flex:1;background:var(--pr);border-radius:2px 2px 0 0;min-height:2px}
+.cols i.off{background:var(--line)}
+.cols-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:4px}
+.pcard{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:14px}
+.pcard h2{margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stats span{background:var(--panel);border-radius:8px;padding:6px 10px;font-size:13px}
+.stats b{font-variant-numeric:tabular-nums}
+.logo-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo-box img{width:64px;height:64px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff}
 .hero{display:grid;place-items:center;text-align:center;gap:10px;padding:36px 16px;border:1px dashed var(--line);border-radius:12px}
 @media(max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:sticky;height:auto;padding:10px 12px;z-index:5;flex-direction:row;align-items:center;gap:10px}.brand{padding:0}.brand small,.side .foot{display:none}.nav{flex-direction:row;overflow-x:auto}.nav a{flex:none;padding:8px 10px}.nav a span{font-size:14px}}
-@media(max-width:600px){h1{font-size:24px}.tl-row{grid-template-columns:96px minmax(0,1fr) 62px;gap:6px}.tl-axis{grid-template-columns:96px minmax(0,1fr) 62px;gap:6px}.tl-axis span:nth-child(even){display:none}.brand>div{display:none}.kpi.blue{grid-column:1/-1}.fg{grid-template-columns:1fr}table{font-size:13px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px}.stack td::before{content:attr(data-l);color:var(--mut)}.stack td.ops::before{content:none}}
+@media(max-width:600px){h1{font-size:24px}.tl-row{grid-template-columns:118px minmax(0,1fr) 62px;gap:6px}.tl-axis{grid-template-columns:118px minmax(0,1fr) 62px;gap:6px}.tl-name .av{display:none}.tl-axis span:nth-child(even){display:none}.brand>div{display:none}.kpi.blue{grid-column:1/-1}.fg{grid-template-columns:1fr}table{font-size:13px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px}.stack td::before{content:attr(data-l);color:var(--mut)}.stack td.ops::before{content:none}}
 @media(prefers-reduced-motion:no-preference){.track .bar{transition:width .4s}}
 </style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#fff"/><path d="M17 7c-5.5 0-9 4-9 9v4M26 16c0-5-3.5-9-9-9M12 26c1-2 1.5-4.5 1.5-10a3.5 3.5 0 017 0c0 4-.5 7-1.5 10M17 16c0 5-1 8-2.5 11M22 24c.5-2 .5-5 .5-8" fill="none" stroke="#0b4f8a" stroke-width="2" stroke-linecap="round"/></svg><div>بصمة برو<small>إدارة الحضور والانصراف</small></div></div>
+    <div class="brand" id="brand"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#fff"/><path d="M17 7c-5.5 0-9 4-9 9v4M26 16c0-5-3.5-9-9-9M12 26c1-2 1.5-4.5 1.5-10a3.5 3.5 0 017 0c0 4-.5 7-1.5 10M17 16c0 5-1 8-2.5 11M22 24c.5-2 .5-5 .5-8" fill="none" stroke="#0b4f8a" stroke-width="2" stroke-linecap="round"/></svg><div>بصمة برو<small>إدارة الحضور والانصراف</small></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="foot" id="foot"></div>
+    <div class="me" id="me" hidden></div>
   </aside>
   <main id="main"><p class="empty">جارٍ التحميل…</p></main>
 </div>
 <div class="modal" id="modal" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
+<div class="gate" id="gate" hidden></div>
+<iframe id="printer" title="طباعة" style="position:fixed;width:0;height:0;border:0;visibility:hidden"></iframe>
 <input type="file" id="fileIn" hidden>
+<input type="file" id="imgIn" accept="image/*" hidden>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -178,8 +233,18 @@ const LEAVES=['إجازة اعتيادية','إجازة مرضية','إجازة 
 const IC={dashboard:'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z',employees:'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',departments:'M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h6',shifts:'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',devices:'M5 2h14v20H5zM9 18h6M12 6a3 3 0 00-3 3v3M15 12V9',punches:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',leaves:'M3 4h18v18H3zM16 2v4M8 2v4M3 10h18M9 15l2 2 4-4',reports:'M14 2H6v20h12V8zM14 2v6h6M8 13h8M8 17h5',settings:'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003 15H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 009 4.6V3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1A1.7 1.7 0 0021 9h.1a2 2 0 110 4H21a1.7 1.7 0 00-1.6 2z'};
 const NAV=[['dashboard','لوحة التحكم'],['employees','الموظفون'],['departments','الأقسام'],['shifts','الورديات'],['devices','أجهزة البصمة'],['punches','سجل الحركات'],['leaves','الإجازات والعطل'],['reports','التقارير'],['settings','الإعدادات']];
 
-let S=null, ver=0, idxCache=null, idxVer=-1, undoSnap=null, saveT=null;
+let S=null, ver=0, idxCache=null, idxVer=-1, undoSnap=null, saveT=null, ME=null, FP={};
 const API={server:false};
+const RANK={viewer:1,supervisor:2,admin:3};
+const ROLE={admin:'مدير النظام',supervisor:'مشرف',viewer:'مشاهد'};
+const can=r=>!API.server||(!!ME&&RANK[ME.role]>=RANK[r]);
+const SUP_ACTS='saveSettings addEmp editEmp delEmp addDept editDept delDept addShift editShift delShift addDev editDev delDev sync syncAll scan scanAgain addFound pwFound testDev devTime uploadUsers importDat addPunch delPunch addLeave editLeave delLeave addHol delHol restore demo wipe empPhoto delPhoto importPhotos setLogo delLogo'.split(' ');
+const ADMIN_ACTS='fpPull fpPush addUser editUser delUser openData'.split(' ');
+const needFor=a=>ADMIN_ACTS.includes(a)?'admin':SUP_ACTS.includes(a)?'supervisor':'viewer';
+const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('');
+const photoSrc=e=>API.server?(e.photo?`photos/${encodeURIComponent(e.code)}.jpg?v=${e.photo}`:''):(e.photoData||'');
+const av=(e,cls='')=>{const src=photoSrc(e);return src?`<img class="av ${cls}" src="${esc(src)}" alt="">`:`<span class="av ${cls}" aria-hidden="true">${esc(initials(e.name))}</span>`};
+const fpBadge=e=>{const n=FP[e.code]||0;return`<span class="fp ${n?'':'none'}" title="بصمات محفوظة"><svg viewBox="0 0 24 24"><path d="M12 4c-4 0-7 3-7 7v3M19 11c0-4-3-7-7-7M9 20c.7-1.5 1-3.5 1-8a2 2 0 014 0c0 3-.4 5.5-1.2 8"/></svg>${n}</span>`};
 
 function demo(){
   let s=20240611;const R=()=>(s=s*16807%2147483647)/2147483647;
@@ -247,7 +312,7 @@ function save(snap){
 }
 async function persist(){
   const body=JSON.stringify(S);
-  if(API.server){try{await fetch('api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body})}catch{toast('تعذّر حفظ البيانات')}}
+  if(API.server){try{const r=await fetch('api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body});if(r.status==401)return gate('login');if(!r.ok)toast((await r.json().catch(()=>({}))).error||'تعذّر حفظ البيانات')}catch{toast('تعذّر حفظ البيانات')}}
   else{try{localStorage.setItem('basma.v1',body)}catch{}}
 }
 function mutate(fn,msg){const snap=JSON.stringify(S);fn();save(snap);render();toast(msg,true)}
@@ -295,21 +360,24 @@ V.dashboard=()=>{
   let lo=Math.min(...rows.map(r=>r.st)),hi=Math.max(...rows.map(r=>r.en));
   const base=pd(td).getTime()/60000;lo=Math.floor((lo-base-60)/60)*60+base;hi=Math.ceil((hi-base+60)/60)*60+base;
   const span=hi-lo,P=m=>Math.max(0,Math.min(100,(m-lo)/span*100)),now=nowMin();
-  const sorted=[...rows].sort((a,b)=>(a.in??1e15)-(b.in??1e15));
+  const q=(V.dq||'').trim(),sorted=[...rows].filter(r=>!q||(r.e.name+r.e.code).includes(q)).sort((a,b)=>(a.in??1e15)-(b.in??1e15));
   const ticks=[];for(let m=lo;m<=hi;m+=120)ticks.push(`<span style="inset-inline-start:${P(m)}%">${hhmm(m-base)}</span>`);
-  const tl=sorted.map(r=>{
+  const row=r=>{
     let bars=`<i class="win" style="inset-inline-start:${P(r.st)}%;width:${P(r.en)-P(r.st)}%"></i>`;
     if(r.late)bars+=`<i class="lt" style="inset-inline-start:${P(r.st)}%;width:${P(r.in)-P(r.st)}%"></i>`;
     if(r.in!=null){const end=r.out??(r.open?now:r.in+4);bars+=`<i class="bar ${r.open?'open':''}" style="inset-inline-start:${P(r.in)}%;width:${Math.max(.6,P(end)-P(r.in))}%" title="${clk(r.in)} – ${r.out?clk(r.out):'…'}"></i>`}
     if(now>lo&&now<hi)bars+=`<i class="now" style="inset-inline-start:${P(now)}%"></i>`;
-    return`<div class="tl-row"><div class="tl-name">${esc(r.e.name)}<small>${r.in!=null?clk(r.in)+(r.out?' – '+clk(r.out):''):esc(deptName(r.e.dept))}</small></div><div class="track">${bars}</div><div>${chip(r)}</div></div>`}).join('');
+    return`<div class="tl-row"><div class="tl-name">${av(r.e)}<div style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(r.e.name)}<small>${r.in!=null?clk(r.in)+(r.out?' – '+clk(r.out):''):'لم يبصم'}</small></div></div><div class="track">${bars}</div><div>${chip(r)}</div></div>`};
+  const groups=[...S.depts,{id:null,name:'بدون قسم'}].map(d=>({d,rs:sorted.filter(r=>d.id==null?!S.depts.some(x=>x.id==r.e.dept):r.e.dept==d.id)})).filter(g=>g.rs.length);
+  V.dopen=V.dopen||{};
+  const tl=groups.map(g=>{const p=g.rs.filter(r=>['present','late','extra'].includes(r.status)).length;return`<details class="grp" data-dept="${g.d.id}" ${V.dopen[g.d.id]===false?'':'open'}><summary>${esc(g.d.name)}<span>حاضر ${p} من ${g.rs.length}</span></summary>${g.rs.map(row).join('')}</details>`}).join('')||'<p class="empty">لا يوجد موظف بهذا الاسم.</p>';
   const feed=S.punches.filter(p=>p.ts.startsWith(td)).sort((a,b)=>b.ts.localeCompare(a.ts)).slice(0,9).map(p=>`<li><span>${esc(empByCode(p.code)?.name||'رقم '+p.code)}</span><time>${esc(p.ts.slice(11,16))}</time></li>`).join('');
   const wk=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const date=ds(d);const rs=S.emps.map(e=>calc(e,date));const w=rs.filter(r=>['present','late','absent'].includes(r.status));const p=w.filter(r=>r.status!='absent').length;wk.push({date,d,pct:w.length?Math.round(p/w.length*100):null})}
   const wkH=wk.map(x=>`<div><span>${DAYS[x.d.getDay()]}</span><p><i style="width:${x.pct??0}%"></i></p><b>${x.pct==null?'عطلة':x.pct+'%'}</b></div>`).join('');
   const lateTot=rows.reduce((a,r)=>a+r.late,0);
   return head('الحضور اليوم',esc(longDate(td))+' · '+esc(S.settings.company),`<button class="btn" data-go="punches">سجل الحركات</button><button class="btn p" data-act="syncAll">مزامنة الأجهزة</button>`)+
   `<div class="kpis"><div class="kpi blue"><b>${pres} / ${work}</b><span>حاضرون من المطلوب دوامهم · ${work?Math.round(pres/work*100):0}%</span></div><div class="kpi"><b>${inNow}</b><span>داخل الدوام الآن</span></div><div class="kpi red"><b>${c('late')}</b><span>${lateTot?'متأخرون · مجموع '+dur(lateTot):'متأخرون اليوم'}</span></div><div class="kpi red"><b>${c('absent')}</b><span>غائبون بدون إجازة</span></div><div class="kpi"><b>${c('leave')}</b><span>في إجازة أو مهمة</span></div></div>
-  <div class="grid2"><section class="card"><h2>بطاقة الدوام اليوم</h2>${S.emps.length?`<div style="--g:${12000/span}%"><div class="tl-axis"><i></i><div>${ticks.join('')}</div><i></i></div>${tl}</div><div class="legend"><span><i style="background:var(--prs)"></i>وقت الوردية</span><span><i style="background:var(--pr)"></i>من أول بصمة إلى آخر بصمة</span><span><i style="background:var(--red)"></i>تأخير</span></div>`:'<p class="empty">لا يوجد موظفون بعد.</p>'}</section>
+  <div class="grid2"><section class="card"><div class="head" style="margin-bottom:8px"><h2 style="margin:0">بطاقة الدوام اليوم</h2><input class="inp" id="dq" placeholder="بحث عن موظف" value="${esc(q)}" style="width:min(220px,100%)"></div>${S.emps.length?`<div style="--g:${12000/span}%"><div class="tl-axis"><i></i><div>${ticks.join('')}</div><i></i></div>${tl}</div><div class="legend"><span><i style="background:var(--prs)"></i>وقت الوردية</span><span><i style="background:var(--pr)"></i>من أول بصمة إلى آخر بصمة</span><span><i style="background:var(--red)"></i>تأخير</span></div>`:'<p class="empty">لا يوجد موظفون بعد.</p>'}</section>
   <div class="stackcol"><section class="card"><h2>آخر الحركات</h2>${feed?`<ul class="feed">${feed}</ul>`:'<p class="empty">لا توجد بصمات اليوم.</p>'}</section><section class="card"><h2>نسبة الحضور آخر 7 أيام</h2><div class="wk">${wkH}</div></section></div></div>`+
   (S.sample?'<p class="note">البيانات المعروضة بيانات تجريبية للتوضيح. يمكنك حذفها من الإعدادات ← مسح كل البيانات.</p>':'');
 };
@@ -319,9 +387,9 @@ V.employees=()=>{
   const list=S.emps.filter(e=>(!dp||e.dept==dp)&&(!q||(e.name+e.code+e.title).includes(q)));
   const m=today().slice(0,7),days=monthDays(m);
   const pct=e=>{const rs=days.map(d=>calc(e,d)).filter(r=>['present','late','absent'].includes(r.status));return rs.length?Math.round(rs.filter(r=>r.status!='absent').length/rs.length*100)+'%':'—'};
-  return head('الموظفون',`${S.emps.length} موظف في ${S.depts.length} أقسام`,`<button class="btn" data-act="uploadUsers">رفع الموظفين إلى الأجهزة</button><button class="btn p" data-act="addEmp">إضافة موظف</button>`)+
+  return head('الموظفون',`${S.emps.length} موظف في ${S.depts.length} أقسام`,`<button class="btn" data-act="importPhotos">استيراد صور من الجهاز (USB)</button><button class="btn" data-act="uploadUsers">رفع الموظفين إلى الأجهزة</button><button class="btn p" data-act="addEmp">إضافة موظف</button>`)+
   `<div class="bar-tools"><input class="inp grow" id="eq" placeholder="بحث بالاسم أو رقم البصمة أو الوظيفة" value="${esc(q)}"><select class="inp" id="ed"><option value="">كل الأقسام</option>${S.depts.map(d=>`<option value="${d.id}" ${d.id==dp?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
-  <div class="card" style="padding:0"><div class="scroll">${list.length?`<table class="stack"><thead><tr><th>رقم البصمة</th><th>الاسم</th><th>الوظيفة</th><th>القسم</th><th>الوردية</th><th>حضور هذا الشهر</th><th></th></tr></thead><tbody>${list.map(e=>`<tr><td class="n">${esc(e.code)}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.title)}</td><td>${esc(deptName(e.dept))}</td><td>${esc(shiftName(e.shift))}</td><td class="n">${pct(e)}</td><td class="ops"><button class="btn s" data-act="card" data-id="${e.id}">بطاقة الدوام</button><button class="btn s" data-act="editEmp" data-id="${e.id}">تعديل</button><button class="btn s d" data-act="delEmp" data-id="${e.id}">حذف</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">لا يوجد موظفون مطابقون.</p>'}</div></div>`;
+  <div class="card" style="padding:0"><div class="scroll">${list.length?`<table class="stack"><thead><tr><th>الموظف</th><th>رقم البصمة</th><th>الوظيفة</th><th>القسم</th><th>الوردية</th><th>البصمات</th><th>حضور هذا الشهر</th><th></th></tr></thead><tbody>${list.map(e=>`<tr><td><div class="who">${av(e)}<b>${esc(e.name)}</b></div></td><td class="n">${esc(e.code)}</td><td>${esc(e.title)}</td><td>${esc(deptName(e.dept))}</td><td>${esc(shiftName(e.shift))}</td><td class="n">${fpBadge(e)}</td><td class="n">${pct(e)}</td><td class="ops"><button class="btn s" data-act="card" data-id="${e.id}">بطاقة الدوام</button><button class="btn s" data-act="empPhoto" data-id="${e.id}">${photoSrc(e)?'تغيير الصورة':'إضافة صورة'}</button><button class="btn s" data-act="editEmp" data-id="${e.id}">تعديل</button><button class="btn s d" data-act="delEmp" data-id="${e.id}">حذف</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">لا يوجد موظفون مطابقون.</p>'}</div></div>`;
 };
 const empFields=()=>[{k:'name',label:'الاسم الكامل',req:1,w:1},{k:'code',label:'رقم البصمة في الجهاز',req:1,ltr:1},{k:'title',label:'الوظيفة'},{k:'dept',label:'القسم',type:'select',opts:S.depts.map(d=>[d.id,d.name])},{k:'shift',label:'الوردية',type:'select',opts:S.shifts.map(d=>[d.id,d.name])},{k:'phone',label:'الهاتف',ltr:1},{k:'hired',label:'تاريخ التعيين',type:'date'}];
 function empSave(e){return o=>{if(S.emps.some(x=>x.code==o.code&&x.id!=e?.id))return'رقم البصمة مستخدم لموظف آخر';o.dept=+o.dept;o.shift=+o.shift;
@@ -337,7 +405,7 @@ const shiftFields=[{k:'name',label:'اسم الوردية',req:1,w:1},{k:'start'
 
 V.devices=()=>head('أجهزة البصمة','اتصال مباشر عبر الشبكة أو استيراد ملف الفلاشة',`<button class="btn" data-act="importDat">استيراد ملف من الفلاشة (USB)</button><button class="btn" data-act="addDev">إضافة يدوية</button><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button>`)+
   (API.server?'':`<div class="info">أنت تستخدم نسخة المتصفح. الاتصال المباشر بالأجهزة يعمل في نسخة ويندوز المثبّتة. هنا يمكنك استيراد ملف السجلات من الفلاشة، مثل <code>1_attlog.dat</code>.</div>`)+
-  `<div class="cards">${S.devices.map(d=>`<section class="card"><div class="dev"><svg viewBox="0 0 62 80" width="62" height="80"><rect x="4" y="2" width="54" height="76" rx="8" fill="var(--side)"/><rect x="11" y="9" width="40" height="24" rx="3" fill="var(--prs)"/><text x="31" y="25" text-anchor="middle" font-size="9" fill="var(--pr)" font-family="sans-serif">${hhmm(new Date().getHours()*60+new Date().getMinutes())}</text><ellipse cx="31" cy="56" rx="11" ry="13" fill="#9fb9d4"/><path d="M25 56c0-4 2.5-7 6-7s6 3 6 7M28 62c.5-2 .8-4 .8-6a2.2 2.2 0 014.4 0c0 3-.3 5-1 7" stroke="var(--side)" stroke-width="1.4" fill="none"/></svg><div><h2 style="margin-bottom:4px">${esc(d.name)}</h2><div class="sub"><span class="dot ${d.ok?'ok':''}"></span>${esc([d.model,d.location].filter(Boolean).join(' · ')||'—')}</div><dl class="kv"><dt>العنوان</dt><dd dir="ltr" style="text-align:right">${esc(d.ip)}:${esc(d.port)}</dd>${d.serial?`<dt>الرقم التسلسلي</dt><dd dir="ltr" style="text-align:right">${esc(d.serial)}</dd>`:''}${d.firmware?`<dt>النظام</dt><dd dir="ltr" style="text-align:right">${esc(d.firmware)}</dd>`:''}${d.users!=null?`<dt>المسجّلون</dt><dd>${esc(d.users)} مستخدم · ${esc(d.records??0)} حركة</dd>`:''}<dt>آخر مزامنة</dt><dd>${esc(d.lastSync||'لم تتم')}</dd>${d.info?`<dt>آخر نتيجة</dt><dd>${esc(d.info)}</dd>`:''}</dl></div></div><div class="acts" style="margin-top:14px"><button class="btn s p" data-act="sync" data-id="${d.id}">سحب البصمات</button><button class="btn s" data-act="testDev" data-id="${d.id}">اختبار الاتصال</button><button class="btn s" data-act="devTime" data-id="${d.id}">ضبط الوقت</button><button class="btn s" data-act="editDev" data-id="${d.id}">تعديل</button><button class="btn s d" data-act="delDev" data-id="${d.id}">حذف</button></div></section>`).join('')||`<div class="hero" style="grid-column:1/-1"><h2 style="margin:0">لم تُضف أجهزة بعد</h2><p class="sub" style="margin:0">يبحث البرنامج في شبكتك عن أجهزة البصمة ويجلب عنوان كل جهاز وبيانات الاتصال به تلقائياً.</p><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button></div>`}</div>`;
+  `<div class="cards">${S.devices.map(d=>`<section class="card"><div class="dev"><svg viewBox="0 0 62 80" width="62" height="80"><rect x="4" y="2" width="54" height="76" rx="8" fill="var(--side)"/><rect x="11" y="9" width="40" height="24" rx="3" fill="var(--prs)"/><text x="31" y="25" text-anchor="middle" font-size="9" fill="var(--pr)" font-family="sans-serif">${hhmm(new Date().getHours()*60+new Date().getMinutes())}</text><ellipse cx="31" cy="56" rx="11" ry="13" fill="#9fb9d4"/><path d="M25 56c0-4 2.5-7 6-7s6 3 6 7M28 62c.5-2 .8-4 .8-6a2.2 2.2 0 014.4 0c0 3-.3 5-1 7" stroke="var(--side)" stroke-width="1.4" fill="none"/></svg><div><h2 style="margin-bottom:4px">${esc(d.name)}</h2><div class="sub"><span class="dot ${d.ok?'ok':''}"></span>${esc([d.model,d.location].filter(Boolean).join(' · ')||'—')}</div><dl class="kv"><dt>العنوان</dt><dd dir="ltr" style="text-align:right">${esc(d.ip)}:${esc(d.port)}</dd>${d.serial?`<dt>الرقم التسلسلي</dt><dd dir="ltr" style="text-align:right">${esc(d.serial)}</dd>`:''}${d.firmware?`<dt>النظام</dt><dd dir="ltr" style="text-align:right">${esc(d.firmware)}</dd>`:''}${d.users!=null?`<dt>المسجّلون</dt><dd>${esc(d.users)} مستخدم · ${esc(d.records??0)} حركة</dd>`:''}<dt>آخر مزامنة</dt><dd>${esc(d.lastSync||'لم تتم')}</dd>${d.info?`<dt>آخر نتيجة</dt><dd>${esc(d.info)}</dd>`:''}</dl></div></div><div class="acts" style="margin-top:14px"><button class="btn s p" data-act="sync" data-id="${d.id}">سحب البصمات</button><button class="btn s" data-act="testDev" data-id="${d.id}">اختبار الاتصال</button><button class="btn s" data-act="fpPull" data-id="${d.id}">سحب البصمات المسجّلة</button><button class="btn s" data-act="fpPush" data-id="${d.id}">نقل البصمات إلى هذا الجهاز</button><button class="btn s" data-act="devTime" data-id="${d.id}">ضبط الوقت</button><button class="btn s" data-act="editDev" data-id="${d.id}">تعديل</button><button class="btn s d" data-act="delDev" data-id="${d.id}">حذف</button></div></section>`).join('')||`<div class="hero" style="grid-column:1/-1"><h2 style="margin:0">لم تُضف أجهزة بعد</h2><p class="sub" style="margin:0">يبحث البرنامج في شبكتك عن أجهزة البصمة ويجلب عنوان كل جهاز وبيانات الاتصال به تلقائياً.</p><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button></div>`}</div>`;
 const devFields=[{k:'name',label:'اسم الجهاز',req:1,w:1},{k:'ip',label:'عنوان IP',req:1,ltr:1},{k:'port',label:'المنفذ',type:'number',def:4370},{k:'model',label:'الموديل'},{k:'location',label:'الموقع'},{k:'password',label:'كلمة سر الاتصال (Comm Key)',type:'number',def:0,w:1}];
 
 V.punches=()=>{
@@ -373,34 +441,53 @@ V.reports=()=>{
   else{const e=S.emps.find(x=>x.id==R.emp)||S.emps[0];cols=['التاريخ','اليوم','الدخول','الخروج','التأخير','خروج مبكر','الإضافي','ساعات العمل','الحالة'];
     if(e){rows=monthDays(R.month).map(d=>{const r=calc(e,d);return[d,DAYS[pd(d).getDay()],clk(r.in),r.out?clk(r.out):'—',dur(r.late),dur(r.early),dur(r.ot),dur(r.work),{r}]});const a=summary(e,monthDays(R.month));rows.push(['المجموع','',`${a.pres} حضور`,`${a.abs} غياب`,dur(a.late),dur(a.early),dur(a.ot),dur(a.hours),{txt:a.leave+' إجازة'}])}
     t=`<select class="inp" id="r_emp">${S.emps.map(x=>`<option value="${x.id}" ${x.id==R.emp?'selected':''}>${esc(x.name)}</option>`).join('')}</select><input class="inp" type="month" id="r_month" value="${R.month}">`}
-  V.rdata={cols,rows};
+  let pre='';
+  if(R.tab=='month'&&S.emps.length){const days=monthDays(R.month),sums=S.emps.map(e=>summary(e,days));
+    const byDept=S.depts.map(d=>{const ss=sums.filter(a=>a.e.dept==d.id),w=ss.reduce((x,a)=>x+a.work,0),p=ss.reduce((x,a)=>x+a.pres,0);return{n:d.name,v:w?Math.round(p/w*100):0,w}}).filter(x=>x.w).sort((a,b)=>b.v-a.v);
+    const late=[...sums].filter(a=>a.late).sort((a,b)=>b.late-a.late).slice(0,8),lmax=late[0]?.late||1;
+    const daily=days.map(d=>{const rs=S.emps.map(e=>calc(e,d)).filter(r=>['present','late','absent'].includes(r.status));return{d,v:rs.length?rs.filter(r=>r.status!='absent').length/rs.length*100:null}});
+    pre=`<div class="charts"><section class="card"><h2>نسبة الحضور حسب القسم</h2><div class="hb">${byDept.map(x=>`<div><span>${esc(x.n)}</span><p><i style="width:${x.v}%"></i></p><b>${x.v}%</b></div>`).join('')||'<p class="empty">لا توجد بيانات</p>'}</div></section>
+    <section class="card"><h2>الأكثر تأخيراً هذا الشهر</h2><div class="hb red">${late.map(a=>`<div><span>${esc(a.e.name)}</span><p><i style="width:${a.late/lmax*100}%"></i></p><b>${dur(a.late)}</b></div>`).join('')||'<p class="empty">لا يوجد تأخير هذا الشهر</p>'}</div></section>
+    <section class="card"><h2>الحضور اليومي خلال الشهر</h2><div class="cols">${daily.map(x=>`<i class="${x.v==null?'off':''}" style="height:${x.v==null?4:Math.max(3,x.v)}%" title="${x.d} · ${x.v==null?'عطلة':Math.round(x.v)+'%'}"></i>`).join('')}</div><div class="cols-ax"><span>${days.length?pd(days[0]).getDate():''}</span><span>${days.length?pd(days[days.length-1]).getDate():''}</span></div></section></div>`}
+  if(R.tab=='card'){const e=S.emps.find(x=>x.id==R.emp)||S.emps[0];if(e){const a=summary(e,monthDays(R.month));
+    pre=`<section class="card pcard">${av(e,'lg')}<div style="flex:1 1 220px"><h2>${esc(e.name)}</h2><div class="sub">${esc([e.title,deptName(e.dept),shiftName(e.shift),'رقم البصمة '+e.code].filter(Boolean).join(' · '))}</div></div><div class="stats"><span>حضور <b>${a.pres}</b></span><span>غياب <b>${a.abs}</b></span><span>إجازة <b>${a.leave}</b></span><span>تأخير <b>${dur(a.late)}</b></span><span>إضافي <b>${dur(a.ot)}</b></span><span>ساعات العمل <b>${dur(a.hours)}</b></span></div></section>`}}
+  V.rdata={cols,rows,tab:R.tab,R};
   const cell=v=>v&&typeof v=='object'?(v.r?chip(v.r):esc(v.txt)):esc(v);
-  return head('التقارير','',`<button class="btn" data-act="copyRep">نسخ الجدول</button><button class="btn p" data-act="csvRep">تصدير إلى Excel</button>`)+
-  `<div class="tabs">${[['month','الملخص الشهري'],['day','التقرير اليومي'],['card','بطاقة دوام موظف']].map(([k,l])=>`<button class="${R.tab==k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div><div class="bar-tools">${t}</div>
+  return head('التقارير','',`<button class="btn" data-act="copyRep">نسخ الجدول</button><button class="btn" data-act="csvRep">تصدير إلى Excel</button><button class="btn" data-act="printRep">طباعة</button><button class="btn p" data-act="pdfRep">حفظ PDF</button>`)+
+  `<div class="tabs">${[['month','الملخص الشهري'],['day','التقرير اليومي'],['card','بطاقة دوام موظف']].map(([k,l])=>`<button class="${R.tab==k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div><div class="bar-tools">${t}</div>${pre}
   <div class="card" style="padding:0"><div class="scroll"><table class="sum"><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${i>2||typeof v=='number'?'n':''}">${i==1&&R.tab!='card'?'<b>'+cell(v)+'</b>':cell(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
 };
 const repText=sep=>{const{cols,rows}=V.rdata;const c=v=>{v=v&&typeof v=='object'?(v.r?(ST[v.r.status]=='—'?'':(v.r.label||ST[v.r.status])):v.txt):v;v=String(v??'');return sep==','&&/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return[cols,...rows].map(r=>r.map(c).join(sep)).join('\n')};
 
 V.settings=()=>head('الإعدادات','')+
-  `<div class="grid2"><section class="card"><h2>بيانات المؤسسة</h2><form id="setF"><div class="fg"><label class="w">اسم المؤسسة<input class="inp" id="s_company" value="${esc(S.settings.company)}"></label><div class="w"><div style="font-size:13px;color:var(--mut);margin-bottom:4px">أيام العطلة الأسبوعية</div><div class="days" id="s_weekend">${DAYS.map((d,i)=>`<label><input type="checkbox" value="${i}" ${S.settings.weekend.includes(i)?'checked':''}>${d}</label>`).join('')}</div></div></div><div class="acts" style="margin-top:16px"><button class="btn p" type="submit">حفظ الإعدادات</button></div></form></section>
-  <section class="card"><h2>النسخ الاحتياطي</h2><p class="sub" style="margin-top:0">${API.server?'تُحفظ البيانات تلقائياً على هذا الكمبيوتر، مع نسخة احتياطية يومية.':'تُحفظ البيانات في هذا المتصفح فقط.'}</p><div class="acts"><button class="btn" data-act="backup">حفظ نسخة احتياطية</button><button class="btn" data-act="restore">استعادة من ملف</button></div><h2 style="margin-top:22px">البيانات</h2><div class="acts"><button class="btn" data-act="demo">تحميل بيانات تجريبية</button><button class="btn d" data-act="wipe">مسح كل البيانات</button></div>${API.server?'<h2 style="margin-top:22px">البرنامج</h2><div class="acts"><button class="btn" data-act="openData">فتح مجلد البيانات</button></div>':''}</section></div>`;
+  `<div class="grid2"><section class="card"><h2>بيانات المؤسسة</h2><form id="setF"><div class="fg"><label class="w">اسم المؤسسة<input class="inp" id="s_company" value="${esc(S.settings.company)}"></label><div class="w"><div style="font-size:13px;color:var(--mut);margin-bottom:4px">أيام العطلة الأسبوعية</div><div class="days" id="s_weekend">${DAYS.map((d,i)=>`<label><input type="checkbox" value="${i}" ${S.settings.weekend.includes(i)?'checked':''}>${d}</label>`).join('')}</div></div></div><div class="acts" style="margin-top:16px"><button class="btn p" type="submit" data-act="saveSettings">حفظ الإعدادات</button></div></form>
+  <h2 style="margin-top:22px">شعار المؤسسة</h2><div class="logo-box">${S.settings.logo?`<img src="${esc(S.settings.logo)}" alt="الشعار">`:'<span class="sub">لم يُضف شعار. يظهر الشعار في القائمة وفي التقارير المطبوعة.</span>'}<button class="btn" data-act="setLogo">${S.settings.logo?'تغيير الشعار':'إضافة شعار'}</button>${S.settings.logo?'<button class="btn d" data-act="delLogo">إزالة</button>':''}</div></section>
+  <section class="card"><h2>النسخ الاحتياطي</h2><p class="sub" style="margin-top:0">${API.server?'تُحفظ البيانات تلقائياً على هذا الكمبيوتر، مع نسخة احتياطية يومية.':'تُحفظ البيانات في هذا المتصفح فقط.'}</p><div class="acts"><button class="btn" data-act="backup">حفظ نسخة احتياطية</button><button class="btn" data-act="restore">استعادة من ملف</button></div><h2 style="margin-top:22px">البيانات</h2><div class="acts"><button class="btn" data-act="demo">تحميل بيانات تجريبية</button><button class="btn d" data-act="wipe">مسح كل البيانات</button></div>${API.server?'<h2 style="margin-top:22px">البرنامج</h2><div class="acts"><button class="btn" data-act="openData">فتح مجلد البيانات</button></div>':''}</section></div>${API.server&&ME?`<div class="grid2" style="margin-top:16px"><section class="card"><h2>حسابي</h2><dl class="kv"><dt>الاسم</dt><dd>${esc(ME.name||ME.username)}</dd><dt>اسم المستخدم</dt><dd dir="ltr" style="text-align:right">${esc(ME.username)}</dd><dt>الصلاحية</dt><dd>${esc(ROLE[ME.role])}</dd></dl><div class="acts" style="margin-top:14px"><button class="btn" data-act="myPass">تغيير كلمة السر</button></div></section>${ME.role=='admin'?`<section class="card" style="padding:0"><div class="head" style="padding:16px 16px 0;margin:0"><h2 style="margin:0">المستخدمون والصلاحيات</h2><button class="btn s p" data-act="addUser">إضافة مستخدم</button></div><div class="scroll" id="usersBox"><p class="empty">جارٍ التحميل…</p></div><p class="note" style="padding:0 16px 16px">مدير النظام: كل شيء. مشرف: البيانات والأجهزة دون المستخدمين ونقل البصمات. مشاهد: عرض وتقارير فقط.</p></section>`:''}</div>`:''}`;
 
 /* ---------- rendering & events ---------- */
+const BRAND_SVG=document.querySelector('#brand svg').outerHTML;
 function render(){
   const v=(location.hash.slice(1)||'dashboard');const view=V[v]&&NAV.some(n=>n[0]==v)?v:'dashboard';
   $('#nav').innerHTML=NAV.map(([k,l])=>`<a href="#${k}" class="${k==view?'on':''}"><svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg><span>${l}</span></a>`).join('');
-  $('#foot').textContent=API.server?'النسخة المثبّتة · محفوظ على الجهاز':'نسخة المتصفح';
-  $('#main').innerHTML=V[view]();bindView(view);
+  $('#foot').textContent=API.server?'':'نسخة المتصفح';
+  const logo=S.settings.logo;$('#brand').innerHTML=(logo?`<img src="${esc(logo)}" alt="">`:BRAND_SVG)+`<div>${esc(logo?S.settings.company:'بصمة برو')}<small>${logo?'بصمة برو':'إدارة الحضور والانصراف'}</small></div>`;
+  const me=$('#me');me.hidden=!(API.server&&ME);if(ME)me.innerHTML=`<b>${esc(ME.name||ME.username)}</b><span>${esc(ROLE[ME.role])}</span><div><button type="button" data-act="myPass">كلمة السر</button><button type="button" data-act="logout">تسجيل الخروج</button></div>`;
+  $('#main').innerHTML=V[view]();
+  for(const el of $('#main').querySelectorAll('[data-act]'))if(!can(needFor(el.dataset.act)))el.remove();
+  if(!can('supervisor'))for(const el of $('#main').querySelectorAll('#setF input'))el.disabled=true;
+  bindView(view);
+  if(view=='settings'&&API.server&&ME?.role=='admin')loadUsers();
 }
 function bindView(v){
+  if(v=='dashboard'){const q=$('#dq');if(q)q.oninput=e=>{V.dq=e.target.value;const p=e.target.selectionStart;render();const i=$('#dq');i.focus();i.setSelectionRange(p,p)};for(const d of document.querySelectorAll('details.grp'))d.ontoggle=()=>{V.dopen[d.dataset.dept]=d.open}}
   if(v=='employees'){$('#eq').oninput=e=>{V.eq=e.target.value;const p=e.target.selectionStart;render();const i=$('#eq');i.focus();i.setSelectionRange(p,p)};$('#ed').onchange=e=>{V.ed=e.target.value;render()}}
   if(v=='punches')for(const k of['from','to','emp','src'])$('#pf_'+k).onchange=e=>{V.pf[k]=e.target.value;render()};
   if(v=='reports'){for(const k of['month','date','emp']){const el=$('#r_'+k);if(el)el.onchange=e=>{V.rs[k]=k=='emp'?+e.target.value:e.target.value;render()}}document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{V.rs.tab=b.dataset.tab;render()})}
-  if(v=='settings')$('#setF').onsubmit=e=>{e.preventDefault();mutate(()=>{S.settings.company=$('#s_company').value.trim()||S.settings.company;S.settings.weekend=[...document.querySelectorAll('#s_weekend input:checked')].map(i=>+i.value)},'تم حفظ الإعدادات')};
+  if(v=='settings')$('#setF').onsubmit=e=>{e.preventDefault();if(!can('supervisor'))return;mutate(()=>{S.settings.company=$('#s_company').value.trim()||S.settings.company;S.settings.weekend=[...document.querySelectorAll('#s_weekend input:checked')].map(i=>+i.value)},'تم حفظ الإعدادات')};
 }
 window.addEventListener('hashchange',render);
 
-async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({error:'استجابة غير صالحة'}));if(!r.ok||j.error){const e=new Error(j.error||'فشل الطلب');e.auth=!!j.auth;throw e}return j}
+async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({error:'استجابة غير صالحة'}));if(!r.ok||j.error){if(j.login)gate('login');const e=new Error(j.error||'فشل الطلب');e.auth=!!j.auth;throw e}return j}
 function mergePunches(recs,src,dev){const have=new Set(S.punches.map(p=>p.code+'|'+p.ts));let n=0;for(const x of recs){const k=x.code+'|'+x.ts;if(have.has(k))continue;have.add(k);S.punches.push({id:nid(),code:x.code,ts:x.ts,src,dev});n++}return n}
 async function syncDev(d,quiet){
   if(!API.server){toast('الاتصال المباشر متاح في نسخة ويندوز المثبّتة. استخدم استيراد ملف USB.');return 0}
@@ -445,10 +532,107 @@ function download(name,text,mime){
 }
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('تم النسخ، يمكنك لصقه في Excel')}catch{toast('تعذّر النسخ')}}
 
+/* ---------- images ---------- */
+function pickImages(multi,cb){const f=$('#imgIn');f.multiple=multi;f.value='';f.onchange=()=>{if(f.files.length)cb([...f.files])};f.click()}
+function resizeImage(file,max,type){return new Promise((ok,bad)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');if(type=='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL(type,.86))};img.onerror=()=>{URL.revokeObjectURL(url);bad(new Error('تعذّرت قراءة الصورة'))};img.src=url})}
+async function setPhoto(e,file){const data=await resizeImage(file,360,'image/jpeg');
+  if(API.server){await api('api/photo',{code:e.code,data});e.photo=Date.now();delete e.photoData}else e.photoData=data}
+
+/* ---------- accounts ---------- */
+const GATE_LOGO=()=>`<div class="logo">${S?.settings?.logo?`<img src="${esc(S.settings.logo)}" alt="">`:BRAND_SVG}<div><b>بصمة برو</b><span class="sub">إدارة الحضور والانصراف</span></div></div>`;
+function gate(mode,data){
+  const g=$('#gate');g.hidden=false;closeM();let h='';
+  if(mode=='setup')h=`<h3>إنشاء حساب مدير النظام</h3><p class="sub" style="margin-top:0">أول تشغيل للبرنامج. هذا الحساب يملك كل الصلاحيات ويضيف بقية المستخدمين.</p><form id="gf"><label>الاسم<input class="inp" id="g_name" autocomplete="name" required></label><label>اسم المستخدم (بالإنجليزية)<input class="inp" id="g_user" dir="ltr" autocomplete="username" required></label><label>كلمة السر (6 أحرف على الأقل)<input class="inp" id="g_pass" type="password" autocomplete="new-password" required></label><label>تأكيد كلمة السر<input class="inp" id="g_pass2" type="password" autocomplete="new-password" required></label><div class="err" id="gerr"></div><button class="btn p">إنشاء الحساب</button></form>`;
+  if(mode=='login')h=`<h3>تسجيل الدخول</h3><form id="gf"><label>اسم المستخدم<input class="inp" id="g_user" dir="ltr" autocomplete="username" required></label><label>كلمة السر<input class="inp" id="g_pass" type="password" autocomplete="current-password" required></label><div class="err" id="gerr"></div><button class="btn p">دخول</button></form><button class="lnk" id="gRec">نسيت كلمة السر؟</button>`;
+  if(mode=='recover')h=`<h3>استعادة حساب المدير</h3><p class="sub" style="margin-top:0">أدخل رمز الاسترداد الذي ظهر عند إنشاء حساب المدير. يستطيع المدير أيضاً تغيير كلمة سر أي مستخدم من الإعدادات.</p><form id="gf"><label>اسم مستخدم المدير<input class="inp" id="g_user" dir="ltr" required></label><label>رمز الاسترداد<input class="inp" id="g_code" dir="ltr" placeholder="XXXX-XXXX-XXXX-XXXX" required></label><label>كلمة السر الجديدة<input class="inp" id="g_pass" type="password" autocomplete="new-password" required></label><div class="err" id="gerr"></div><button class="btn p">تغيير كلمة السر والدخول</button></form><button class="lnk" id="gBack">رجوع لتسجيل الدخول</button>`;
+  if(mode=='code')h=`<h3>احفظ رمز الاسترداد</h3><p style="margin-top:0">إذا نسيت كلمة سر المدير، هذا الرمز هو الطريقة الوحيدة لاستعادة الحساب. اكتبه واحفظه في مكان آمن. <b>لن يظهر مرة أخرى.</b></p><div class="code">${esc(data)}</div><div class="acts" style="margin-bottom:12px"><button class="btn" id="gCopy" type="button">نسخ الرمز</button></div><button class="btn p" id="gGo" type="button">حفظته، متابعة</button>`;
+  g.innerHTML=`<div class="dlg">${GATE_LOGO()}${h}</div>`;
+  const err=t=>{$('#gerr').textContent=t},f=$('#gf');
+  if(f){setTimeout(()=>f.querySelector('input')?.focus(),30);f.onsubmit=async ev=>{ev.preventDefault();const v=k=>($('#g_'+k)?.value||'').trim();err('');
+    try{if(mode=='setup'){if($('#g_pass').value!=$('#g_pass2').value)return err('كلمتا السر غير متطابقتين');const j=await api('api/auth/setup',{name:v('name'),username:v('user'),password:$('#g_pass').value});ME=j.user;return gate('code',j.recovery_code)}
+      if(mode=='login'){const j=await api('api/auth/login',{username:v('user'),password:$('#g_pass').value});ME=j.user;return enter()}
+      if(mode=='recover'){const j=await api('api/auth/recover',{username:v('user'),code:v('code'),password:$('#g_pass').value});ME=j.user;return gate('code',j.recovery_code)}}
+    catch(e){err(e.message)}}}
+  if($('#gRec'))$('#gRec').onclick=()=>gate('recover');
+  if($('#gBack'))$('#gBack').onclick=()=>gate('login');
+  if($('#gCopy'))$('#gCopy').onclick=()=>copy(data);
+  if($('#gGo'))$('#gGo').onclick=()=>enter();
+}
+async function enter(){
+  $('#gate').hidden=true;
+  try{const r=await fetch('api/state',{cache:'no-store'});if(r.status==401)return gate('login');const j=await r.json();S=j&&j.emps?j:null}catch{toast('تعذّر تحميل البيانات')}
+  if(!S||!S.emps){S=demo();if(can('supervisor'))persist()}
+  try{const r=await fetch('api/fingerprints',{cache:'no-store'});if(r.ok)FP=(await r.json()).counts||{}}catch{}
+  ver++;render();
+}
+async function loadUsers(){
+  const box=$('#usersBox');if(!box)return;
+  try{const r=await fetch('api/users',{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error);V.users=j.users;
+    box.innerHTML=`<table class="stack"><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الصلاحية</th><th></th></tr></thead><tbody>${j.users.map((u,i)=>`<tr><td><b>${esc(u.name||'—')}</b></td><td dir="ltr" style="text-align:right">${esc(u.username)}</td><td>${esc(ROLE[u.role])}</td><td class="ops"><button class="btn s" data-act="editUser" data-i="${i}">تعديل</button>${u.username!=ME.username?`<button class="btn s d" data-act="delUser" data-i="${i}">حذف</button>`:''}</td></tr>`).join('')}</tbody></table>`}
+  catch(e){box.innerHTML=`<p class="empty warn">${esc(e.message)}</p>`}
+}
+function userForm(u){form(u?'تعديل مستخدم':'إضافة مستخدم',[{k:'name',label:'الاسم',req:1,w:1},{k:'username',label:'اسم المستخدم (بالإنجليزية)',req:1,ltr:1},{k:'role',label:'الصلاحية',type:'select',opts:Object.entries(ROLE)},{k:'password',label:u?'كلمة سر جديدة (اتركها فارغة للإبقاء)':'كلمة السر',type:'password',req:!u,w:1}],u||{role:'viewer'},o=>{
+  if(u&&o.username!=u.username)return'لا يمكن تغيير اسم المستخدم';
+  api('api/users/save',{...o,password:o.password||null}).then(()=>{closeM();toast('تم حفظ المستخدم');loadUsers()}).catch(e=>{$('#modal').hidden=false;$('#ferr').textContent=e.message});return 'جارٍ الحفظ…'})}
+
+/* ---------- printing ---------- */
+function printHtml(){
+  const{cols,rows,tab,R}=V.rdata,co=S.settings.company||'',logo=S.settings.logo;
+  const cell=v=>v&&typeof v=='object'?(v.r?esc(v.r.status=='leave'||v.r.status=='holiday'?v.r.label:ST[v.r.status])+(v.r.missing?' · بصمة ناقصة':''):esc(v.txt)):esc(v);
+  const mName=m=>{const[y,mo]=m.split('-');return MON[+mo-1]+' '+y};
+  let title='',sub='',extra='';
+  if(tab=='month'){title='الملخص الشهري للحضور والانصراف';sub='شهر '+mName(R.month)}
+  else if(tab=='day'){title='تقرير الحضور اليومي';sub=longDate(R.date)}
+  else{const e=S.emps.find(x=>x.id==R.emp)||S.emps[0];title='بطاقة الدوام الشهرية';sub=mName(R.month);
+    if(e){const src=photoSrc(e),a=summary(e,monthDays(R.month));const img=src&&src.startsWith('data:')?src:'';
+      extra=`<div class="who">${img?`<img src="${img}" alt="">`:''}<div><b>${esc(e.name)}</b><br>${esc([e.title,deptName(e.dept),shiftName(e.shift),'رقم البصمة '+e.code].filter(Boolean).join(' · '))}</div><div class="st">حضور ${a.pres} · غياب ${a.abs} · إجازة ${a.leave} · تأخير ${dur(a.late)} · إضافي ${dur(a.ot)} · ساعات العمل ${dur(a.hours)}</div></div>`}}
+  const wide=cols.length>9;
+  return`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet"><style>
+@page{size:A4 ${wide?'landscape':'portrait'};margin:12mm}
+*{box-sizing:border-box}body{margin:0;font:11px/1.45 "IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;color:#10131a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0b4f8a;padding-bottom:10px;margin-bottom:12px}
+header img{height:56px;max-width:160px;object-fit:contain}
+h1{font-size:18px;margin:0;color:#0b4f8a}h2{font-size:13px;margin:2px 0 0;font-weight:600}.meta{color:#5b6472;font-size:10px;margin-top:4px}
+.who{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid #d6dbe3;border-radius:8px;padding:8px 10px;margin-bottom:10px}.who img{width:52px;height:52px;border-radius:50%;object-fit:cover}.who .st{margin-inline-start:auto;color:#3b4350}
+table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{page-break-inside:avoid}
+th{background:#e4edf7;color:#0b4f8a;font-weight:600;text-align:start;padding:5px 6px;border:1px solid #c9d3e0}
+td{padding:4px 6px;border:1px solid #d6dbe3;font-variant-numeric:tabular-nums}tbody tr:nth-child(even) td{background:#f7f9fb}
+.sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px;page-break-inside:avoid}.sign div{border-top:1px solid #10131a;padding-top:6px;text-align:center}
+footer{margin-top:16px;color:#8a93a0;font-size:9px;text-align:center}
+</style></head><body><header><div><h1>${esc(co)}</h1><h2>${esc(title)} · ${esc(sub)}</h2><div class="meta">تاريخ الطباعة ${esc(longDate(today()))} ${esc(clk(nowMin()))}${ME?' · بواسطة '+esc(ME.name||ME.username):''}</div></div>${logo?`<img src="${esc(logo)}" alt="">`:''}</header>${extra}
+<table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${cell(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+<div class="sign"><div>مُعدّ التقرير</div><div>مدير الموارد البشرية</div><div>المدير العام</div></div><footer>طُبع من برنامج بصمة برو</footer></body></html>`;
+}
+
 document.addEventListener('click',async ev=>{
   const g=ev.target.closest('[data-go]');if(g){location.hash=g.dataset.go;return}
   const b=ev.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,id=+b.dataset.id,find=(arr)=>arr.find(x=>x.id==id);
+  if(!can(needFor(a)))return toast('ليست لديك صلاحية لهذا الإجراء');
+  if(a=='logout'){await api('api/auth/logout').catch(()=>{});ME=null;S=null;return gate('login')}
+  if(a=='myPass')form('تغيير كلمة السر',[{k:'old',label:'كلمة السر الحالية',type:'password',req:1,w:1},{k:'new',label:'كلمة السر الجديدة',type:'password',req:1,w:1},{k:'new2',label:'تأكيد كلمة السر الجديدة',type:'password',req:1,w:1}],null,o=>{if(o.new!=o.new2)return'كلمتا السر غير متطابقتين';api('api/auth/password',{old:o.old,new:o.new}).then(()=>{closeM();toast('تم تغيير كلمة السر')}).catch(e=>{$('#modal').hidden=false;$('#ferr').textContent=e.message});return'جارٍ الحفظ…'});
+  if(a=='addUser')userForm(null);
+  if(a=='editUser')userForm(V.users[+b.dataset.i]);
+  if(a=='delUser'){const u=V.users[+b.dataset.i];confirmBox(`حذف المستخدم «${u.name||u.username}»؟`,()=>api('api/users/delete',{username:u.username}).then(()=>{toast('تم حذف المستخدم');loadUsers()}).catch(e=>toast(e.message)))}
+  if(a=='empPhoto'){const e=find(S.emps);pickImages(false,async fs=>{try{const snap=JSON.stringify(S);await setPhoto(e,fs[0]);save(snap);render();toast('تم حفظ صورة '+e.name)}catch(er){toast(er.message)}})}
+  if(a=='importPhotos')pickImages(true,async fs=>{let ok=0,miss=[];toast('جارٍ استيراد '+fs.length+' صورة…');
+    for(const f of fs){const base=f.name.replace(/\.[^.]+$/,''),m=base.match(/\d+/),e=S.emps.find(x=>x.code==base)||(m&&S.emps.find(x=>x.code==m[0]||+x.code==+m[0]));
+      if(!e){miss.push(f.name);continue}try{await setPhoto(e,f);ok++}catch{miss.push(f.name)}}
+    save();render();toast(`تم استيراد ${ok} صورة`+(miss.length?` · لم تُطابَق ${miss.length}: ${miss.slice(0,3).join('، ')}`:''))});
+  if(a=='setLogo')pickImages(false,async fs=>{try{const data=await resizeImage(fs[0],240,'image/png');mutate(()=>S.settings.logo=data,'تم حفظ الشعار')}catch(er){toast(er.message)}});
+  if(a=='delLogo')mutate(()=>delete S.settings.logo,'تمت إزالة الشعار');
+  if(a=='fpPull'){if(!API.server)return toast('متاح في نسخة ويندوز المثبّتة');const d=find(S.devices);toast('جارٍ سحب البصمات من '+d.name+'… قد يستغرق دقيقة');
+    try{const j=await api('api/device/fingerprints/pull',{ip:d.ip,port:d.port,password:d.password||0});FP=j.counts;render();toast(`${d.name}: سُحبت ${j.pulled} بصمة لـ ${j.people} موظف وحُفظت مشفّرة على هذا الكمبيوتر`)}catch(e){toast(e.message)}}
+  if(a=='fpPush'){if(!API.server)return toast('متاح في نسخة ويندوز المثبّتة');const d=find(S.devices),people=S.emps.filter(e=>FP[e.code]).map(e=>({code:e.code,name:e.name}));
+    if(!people.length)return toast('لا توجد بصمات محفوظة. اسحبها أولاً من جهاز آخر');
+    confirmBox(`نقل بصمات ${people.length} موظف إلى «${d.name}»؟ تُضاف البصمات وتُستبدل الموجودة لنفس الأصابع.`,async()=>{toast('جارٍ نقل البصمات إلى '+d.name+'…');
+      try{const j=await api('api/device/fingerprints/push',{ip:d.ip,port:d.port,password:d.password||0,people});toast(`${d.name}: سُجّلت بصمات ${j.enrolled} موظف`)}catch(e){toast(e.message)}});
+    const y=$('#cy');if(y)y.textContent='نعم، انقل البصمات'}
+  if(a=='printRep'){const fr=$('#printer');fr.onload=()=>{setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch{toast('الطباعة غير متاحة هنا، استخدم حفظ PDF')}},400);fr.onload=null};fr.srcdoc=printHtml()}
+  if(a=='pdfRep'){if(!API.server)return toast('حفظ PDF متاح في نسخة ويندوز المثبّتة. استخدم زر الطباعة');const t=V.rdata.tab,R=V.rdata.R;toast('جارٍ إنشاء ملف PDF…');
+    const nm=t=='month'?'ملخص-'+R.month:t=='day'?'يومي-'+R.date:'بطاقة-'+(S.emps.find(x=>x.id==R.emp)?.name||'')+'-'+R.month;
+    let html=printHtml();if(t=='card'){const e=S.emps.find(x=>x.id==R.emp);if(e&&e.photo&&API.server){try{const b=await (await fetch(photoSrc(e))).blob();const du=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});html=html.replace('<div class="who">',`<div class="who"><img src="${du}" alt="">`)}catch{}}}
+    try{const j=await api('api/pdf',{html,name:'تقرير-'+nm});toast(j.pdf?'تم حفظ PDF: '+j.path:'لم يُعثر على Edge، فُتح التقرير للطباعة')}catch(e){toast(e.message)}}
   if(a=='addEmp')form('إضافة موظف',empFields(),{code:String(Math.max(1000,...S.emps.map(e=>+e.code||0))+1),dept:S.depts[0]?.id,shift:S.shifts[0]?.id},empSave());
   if(a=='editEmp'){const e=find(S.emps);form('تعديل: '+e.name,empFields(),e,empSave(e))}
   if(a=='delEmp'){const e=find(S.emps);confirmBox(`حذف الموظف «${e.name}»؟ تبقى بصماته في السجل.`,()=>mutate(()=>S.emps=S.emps.filter(x=>x.id!=id),'تم حذف الموظف'))}
@@ -490,10 +674,9 @@ document.addEventListener('click',async ev=>{
 });
 
 async function boot(){
-  try{const r=await fetch('api/state',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();API.server=true;S=j&&j.emps?j:null}catch{API.server=false}
-  if(!S&&!API.server){try{S=JSON.parse(localStorage.getItem('basma.v1'))}catch{}}
-  if(!S||!S.emps){S=demo();persist()}
-  ver++;render();setInterval(()=>{if((location.hash.slice(1)||'dashboard')=='dashboard'&&$('#modal').hidden)render()},60000);
+  let st=null;try{const r=await fetch('api/auth/status',{cache:'no-store'});if(r.ok){st=await r.json();API.server='setup_needed' in st}}catch{API.server=false}
+  if(API.server){ME=st.user;if(st.setup_needed)gate('setup');else if(!ME)gate('login');else await enter()}
+  else{try{S=JSON.parse(localStorage.getItem('basma.v1'))}catch{}if(!S||!S.emps){S=demo();persist()}ver++;render()}setInterval(()=>{if(S&&ME!==undefined&&$('#gate').hidden&&(location.hash.slice(1)||'dashboard')=='dashboard'&&$('#modal').hidden&&document.activeElement?.id!='dq')render()},60000);
 }
 boot();
 }

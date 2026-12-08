@@ -1,4 +1,5 @@
 """Tests for the Basma Pro server and device bridge, using a fake ZKTeco terminal."""
+import base64
 import json
 import os
 import sys
@@ -27,6 +28,11 @@ class FakeAtt:
         self.user_id, self.timestamp, self.punch = user_id, ts, punch
 
 
+class FakeFinger:
+    def __init__(self, uid, fid, valid, template):
+        self.uid, self.fid, self.valid, self.template = uid, fid, valid, template
+
+
 class FakeConn:
     log: list = []
 
@@ -46,6 +52,15 @@ class FakeConn:
     def get_mac(self): return "00:17:61:12:34:56"
     def get_time(self): return datetime.now()
     def get_network_params(self): return {"ip": "192.168.1.201", "mask": "255.255.255.0", "gateway": "192.168.1.1"}
+
+    def get_fp_version(self): return self.dev.get("algo", "10")
+
+    def get_templates(self):
+        return [FakeFinger(1, 0, 1, b"\x01\x02tmpl-A0"), FakeFinger(1, 6, 1, b"\x03tmpl-A6"),
+                FakeFinger(2, 1, 1, b"tmpl-B1"), FakeFinger(99, 0, 1, b"orphan")]
+
+    def save_user_template(self, user, fingers):
+        self.dev.setdefault("enrolled", {})[user.user_id] = [(f.fid, f.template) for f in fingers]
 
     def read_sizes(self):
         self.users, self.fingers, self.records = len(self.dev["users"]), 4, len(self.dev["att"])
@@ -77,6 +92,10 @@ class FakeZK:
 
 
 sys.modules["zk"] = types.SimpleNamespace(ZK=FakeZK)
+sys.modules["zk.finger"] = types.SimpleNamespace(Finger=FakeFinger)
+for _b in ("/opt/pw-browsers/chromium",):  # lets the PDF test run where a Chromium is installed
+    if Path(_b).exists() and not os.environ.get("BASMA_BROWSER"):
+        os.environ["BASMA_BROWSER"] = _b
 
 import app  # noqa: E402
 import zk_bridge  # noqa: E402
@@ -247,21 +266,36 @@ class ServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.srv, cls.url = app.start_server()
+        cls.cookie = None
+        code, out, ck = cls._raw(cls, "api/auth/setup", {"username": "Admin", "name": "المدير", "password": "secret1"})
+        assert code == 200, out
+        cls.cookie, cls.recovery = ck, out["recovery_code"]
 
     @classmethod
     def tearDownClass(cls):
         cls.srv.shutdown()
 
-    def req(self, path, body=None, method="POST", headers=None):
+    def _raw(self, path, body=None, method="POST", headers=None, cookie=None):
         h = {"Content-Type": "application/json"}
+        if cookie:
+            h["Cookie"] = cookie
         h.update(headers or {})
         data = body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None
         r = urllib.request.Request(self.url + path, data=data, method=method, headers=h)
         try:
-            with urllib.request.urlopen(r, timeout=5) as resp:
-                return resp.status, json.loads(resp.read() or b"null")
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                ck = (resp.headers.get("Set-Cookie") or "").split(";")[0] or None
+                return resp.status, json.loads(resp.read() or b"null"), ck
         except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read() or b"null")
+            return e.code, json.loads(e.read() or b"null"), None
+
+    def req(self, path, body=None, method="POST", headers=None, cookie="admin"):
+        return self._raw(path, body, method, headers, self.cookie if cookie == "admin" else cookie)[:2]
+
+    def login(self, username, password):
+        code, out, ck = self._raw("api/auth/login", {"username": username, "password": password})
+        self.assertEqual(code, 200, out)
+        return ck
 
     def test_state_roundtrip_and_backup_dir(self):
         st = {"emps": [{"id": 1, "name": "اختبار"}], "punches": []}
@@ -293,6 +327,99 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("api/state", None, "OPTIONS")[0], 403)
         own = {"Origin": self.url.rstrip("/")}
         self.assertEqual(self.req("api/device/sync", {"ip": "192.168.1.201"}, headers=own)[0], 200)
+
+    def test_everything_needs_login(self):
+        self.assertEqual(self.req("api/state", None, "GET", cookie=None)[0], 401)
+        self.assertEqual(self.req("api/device/sync", {"ip": "192.168.1.201"}, cookie=None)[0], 401)
+        self.assertEqual(self.req("api/state", {"emps": []}, "PUT", cookie="basma_sid=forged")[0], 401)
+        code, out = self.req("api/auth/status", None, "GET", cookie=None)
+        self.assertEqual((code, out["setup_needed"], out["user"]), (200, False, None))
+        self.assertEqual(self.req("api/auth/setup", {"username": "x", "password": "secret1"})[0], 400)  # only once
+
+    def test_roles_are_enforced(self):
+        for name, role in (("viewer1", "viewer"), ("super1", "supervisor")):
+            self.assertEqual(self.req("api/users/save", {"username": name, "name": name, "role": role,
+                                                         "password": "pass123"})[0], 200)
+        viewer, sup = self.login("viewer1", "pass123"), self.login("super1", "pass123")
+        self.assertEqual(self.req("api/state", None, "GET", cookie=viewer)[0], 200)
+        self.assertEqual(self.req("api/state", {"emps": [], "punches": []}, "PUT", cookie=viewer)[0], 403)
+        self.assertEqual(self.req("api/device/sync", {"ip": "192.168.1.201"}, cookie=viewer)[0], 403)
+        self.assertEqual(self.req("api/device/sync", {"ip": "192.168.1.201"}, cookie=sup)[0], 200)
+        self.assertEqual(self.req("api/device/fingerprints/pull", {"ip": "192.168.1.201"}, cookie=sup)[0], 403)
+        self.assertEqual(self.req("api/users", None, "GET", cookie=sup)[0], 403)
+        self.assertEqual(self.req("api/users/save", {"username": "x2", "role": "admin", "password": "pass123"},
+                                  cookie=sup)[0], 403)
+        users = self.req("api/users", None, "GET")[1]["users"]
+        self.assertFalse(any("hash" in u or "salt" in u for u in users))  # hashes never leave the server
+
+    def test_password_rules_lockout_and_logout(self):
+        self.req("api/users/save", {"username": "lock1", "name": "L", "role": "viewer", "password": "pass123"})
+        self.assertEqual(self.req("api/users/save", {"username": "short1", "role": "viewer", "password": "123"})[0], 400)
+        for _ in range(5):
+            self.assertEqual(self._raw("api/auth/login", {"username": "lock1", "password": "wrong!!"})[0], 400)
+        code, out, _ = self._raw("api/auth/login", {"username": "lock1", "password": "pass123"})
+        self.assertEqual(code, 400)
+        self.assertIn("محاولات", out["error"])  # locked even with the right password
+        auth_db = json.loads((app.DATA / "auth.json").read_text("utf-8"))
+        self.assertNotIn("pass123", json.dumps(auth_db))
+        ck = self.login("viewer2" if self.req("api/users/save", {"username": "viewer2", "name": "v", "role": "viewer",
+                                                                  "password": "pass123"})[0] == 200 else "", "pass123")
+        self.assertEqual(self.req("api/auth/logout", {}, cookie=ck)[0], 200)
+        self.assertEqual(self.req("api/state", None, "GET", cookie=ck)[0], 401)
+
+    def test_admin_cannot_lock_themselves_out(self):
+        self.assertEqual(self.req("api/users/delete", {"username": "admin"})[0], 400)
+        self.assertEqual(self.req("api/users/save", {"username": "admin", "name": "x", "role": "viewer"})[0], 400)
+
+    def test_recovery_code_resets_admin_password(self):
+        code, out = self.req("api/auth/recover", {"username": "admin", "code": "0000-0000-0000-0000",
+                                                  "password": "newpass1"}, cookie=None)
+        self.assertEqual(code, 400)
+        code, out, ck = self._raw("api/auth/recover", {"username": "admin", "code": self.recovery.lower(),
+                                                       "password": "secret1"})
+        self.assertEqual(code, 200, out)
+        self.assertNotEqual(out["recovery_code"], self.recovery)  # one-time: a new code is issued
+        type(self).recovery, type(self).cookie = out["recovery_code"], ck
+
+    def test_photo_upload_validation(self):
+        jpg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0fakejpeg").decode()
+        self.assertEqual(self.req("api/photo", {"code": "1001", "data": jpg})[0], 200)
+        r = urllib.request.Request(self.url + "photos/1001.jpg", headers={"Cookie": self.cookie})
+        with urllib.request.urlopen(r, timeout=5) as resp:
+            self.assertEqual(resp.read()[:2], b"\xff\xd8")
+        self.assertEqual(self.req("api/photo", {"code": "../evil", "data": jpg})[0], 400)
+        png = "data:image/png;base64," + base64.b64encode(b"\x89PNG....").decode()
+        self.assertEqual(self.req("api/photo", {"code": "1001", "data": png})[0], 400)
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(self.url + "photos/1001.jpg", timeout=5)  # no session, no photo
+
+    def test_fingerprints_pull_store_encrypted_and_push(self):
+        code, out = self.req("api/device/fingerprints/pull", {"ip": "192.168.1.201"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual((out["pulled"], out["people"], out["counts"]), (3, 2, {"1001": 2, "1002": 1}))
+        raw = (app.DATA / "fingerprints.bin").read_bytes()
+        self.assertTrue(raw.startswith(b"BSMDPAPI1" if os.name == "nt" else b"BSMPLAIN1"))
+        if os.name == "nt":
+            self.assertNotIn(b"tmpl-A0".hex().encode(), raw)  # sealed by Windows DPAPI
+        self.assertEqual(self.req("api/fingerprints", None, "GET")[1]["counts"]["1001"], 2)
+        DEVICE["users"].pop("1003", None)
+        code, out = self.req("api/device/fingerprints/push", {"ip": "192.168.1.202", "people": [
+            {"code": "1001", "name": "أحمد"}, {"code": "1002", "name": "زينب"}, {"code": "7777", "name": "لا بصمات"}]})
+        self.assertEqual((code, out), (200, {"enrolled": 2, "skipped": 1}))
+        self.assertEqual(DEVICE["enrolled"]["1001"], [(0, b"\x01\x02tmpl-A0"), (6, b"\x03tmpl-A6")])
+        DEVICE["algo"] = "9"
+        code, out = self.req("api/device/fingerprints/push", {"ip": "192.168.1.202", "people": [{"code": "1001"}]})
+        DEVICE.pop("algo")
+        self.assertEqual(code, 502)
+        self.assertIn("خوارزمية", out["error"])
+
+    @unittest.skipUnless(app.find_browser(), "no Chromium/Edge to print with")
+    def test_pdf_export(self):
+        html = "<!DOCTYPE html><html dir=rtl><body><h1>تقرير</h1><table><tr><td>1001</td></tr></table></body></html>"
+        code, out = self.req("api/pdf", {"html": html, "name": "تقرير-اختبار"})
+        self.assertEqual(code, 200, out)
+        self.assertTrue(out["pdf"])
+        self.assertEqual(Path(out["path"]).read_bytes()[:5], b"%PDF-")
 
     def test_scan_and_info_endpoints(self):
         FakeZK.comm_key = 99

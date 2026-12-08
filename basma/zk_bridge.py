@@ -267,3 +267,60 @@ def scan(networks: list[str] | None = None, port: int = DEFAULT_PORT, timeout: f
         devices = list(pool.map(detail, found.values()))
     devices.sort(key=lambda d: ipaddress.IPv4Address(d["ip"]))
     return {"networks": [str(n) for n in nets], "devices": devices}
+
+
+# ---------------------------------------------------------------- fingerprint templates
+
+def pull_templates(ip: str, port: int = DEFAULT_PORT, password: int = 0) -> dict:
+    """Read every enrolled fingerprint template, keyed by the employee's user ID (badge number).
+
+    Templates are the terminal's encoded minutiae, not images: they can be backed
+    up and enrolled on another terminal that uses the same fingerprint algorithm.
+    """
+    with _conn(ip, port, password) as c:
+        by_uid = {u.uid: str(u.user_id) for u in c.get_users()}
+        try:
+            algo = str(c.get_fp_version() or "")
+        except Exception:  # noqa: BLE001
+            algo = ""
+        out: dict[str, list[dict]] = {}
+        for f in c.get_templates():
+            code = by_uid.get(f.uid)
+            if code is None:
+                continue
+            out.setdefault(code, []).append({"fid": int(f.fid), "valid": int(f.valid), "template": f.template.hex()})
+    for fs in out.values():
+        fs.sort(key=lambda f: f["fid"])
+    return {"algorithm": algo, "templates": out}
+
+
+def push_templates(ip: str, port: int, password: int, people: list[dict], store: dict) -> dict:
+    """Enrol stored templates on a terminal. people: [{code, name}]. Creates missing users."""
+    from zk.finger import Finger  # type: ignore
+
+    done, skipped = 0, 0
+    with _conn(ip, port, password) as c:
+        try:
+            algo = str(c.get_fp_version() or "")
+        except Exception:  # noqa: BLE001
+            algo = ""
+        if store.get("algorithm") and algo and store["algorithm"] != algo:
+            raise DeviceError(f"خوارزمية البصمة في هذا الجهاز ({algo}) تختلف عن الجهاز الذي سُحبت منه البصمات "
+                              f"({store['algorithm']})، لذا لا يمكن نقلها إليه")
+        users = {str(u.user_id): u for u in c.get_users()}
+        next_uid = max([u.uid for u in users.values()] or [0]) + 1
+        for p in people:
+            code = str(p.get("code") or "")
+            fingers = store.get("templates", {}).get(code)
+            if not fingers:
+                skipped += 1
+                continue
+            if code not in users:
+                c.set_user(uid=next_uid, name=fit_name(str(p.get("name") or "")), privilege=0, password="",
+                           group_id="", user_id=code)
+                next_uid += 1
+                users = {str(u.user_id): u for u in c.get_users()}
+            u = users[code]
+            c.save_user_template(u, [Finger(u.uid, f["fid"], f["valid"], bytes.fromhex(f["template"])) for f in fingers])
+            done += 1
+    return {"enrolled": done, "skipped": skipped}
