@@ -26,7 +26,13 @@ def _is_auth_error(e: Exception) -> bool:
 
 
 def _open(ip: str, port: int, password: int, timeout: int = 10):
-    """Connect over TCP, then UDP for older firmware. Raises AuthError for a wrong Comm Key."""
+    """Connect over TCP, then UDP for older firmware. Raises AuthError for a wrong Comm Key.
+
+    Text is carried as latin-1 so every byte of a name survives the trip: terminals
+    store names as UTF-8 or as Windows Arabic (cp1256) depending on firmware and on
+    the software that enrolled them, and pyzk's own UTF-8 decoding silently drops
+    the second kind. decode_name / encode_name pick the right one.
+    """
     try:
         from zk import ZK  # type: ignore
     except ImportError as e:
@@ -34,7 +40,8 @@ def _open(ip: str, port: int, password: int, timeout: int = 10):
     first: Exception | None = None
     for udp in (False, True):
         try:
-            return ZK(ip, port=port, timeout=timeout, password=password, force_udp=udp, ommit_ping=True).connect()
+            return ZK(ip, port=port, timeout=timeout, password=password, force_udp=udp, ommit_ping=True,
+                      encoding="latin-1").connect()
         except Exception as e:  # noqa: BLE001
             if _is_auth_error(e):
                 raise AuthError(f"الجهاز {ip} يطلب كلمة سر اتصال (Comm Key) صحيحة") from e
@@ -55,17 +62,71 @@ def _conn(ip: str, port: int, password: int):
             conn.disconnect()
 
 
-def fit_name(name: str, limit: int = 24) -> str:
-    """Trim a name to the terminal's 24-byte UTF-8 field without cutting a letter in half."""
-    return name.strip().encode("utf-8")[:limit].decode("utf-8", errors="ignore").strip()
+NAME_ENCODINGS = ("utf-8", "cp1256")
+
+
+def _utf8(raw: bytes) -> str | None:
+    """Strict UTF-8, tolerating only a letter the terminal cut in half at the end of the field."""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        if e.reason == "unexpected end of data" or e.start >= len(raw) - 3:
+            try:
+                return raw[:e.start].decode("utf-8")
+            except UnicodeDecodeError:
+                return None
+        return None
+
+
+def decode_name(wire: str, code: str = "") -> tuple[str, str | None]:
+    """Turn a name read over the wire (latin-1) into text. Returns (name, encoding or None for plain ASCII)."""
+    raw = (wire or "").encode("latin-1", errors="ignore").split(b"\x00")[0].strip()
+    if not raw or raw.decode("latin-1") in (f"NN-{code}", "NN-"):  # pyzk's placeholder for "no name"
+        return "", None
+    if raw.isascii():
+        return raw.decode("ascii").strip(), None
+    text = _utf8(raw)
+    if text is not None:
+        return text.strip(), "utf-8"
+    return raw.decode("cp1256", errors="ignore").strip(), "cp1256"
+
+
+def name_encoding(found: list[str | None]) -> str:
+    """The device's encoding for names: cp1256 if any stored name uses it, else UTF-8."""
+    return "cp1256" if "cp1256" in found else "utf-8"
+
+
+def fit_name(name: str, limit: int = 24, encoding: str = "utf-8") -> str:
+    """Trim a name to the terminal's name field without cutting a letter in half."""
+    return name.strip().encode(encoding, errors="ignore")[:limit].decode(encoding, errors="ignore").strip()
+
+
+def encode_name(name: str, encoding: str, limit: int = 24) -> str:
+    """A name ready for the wire: encoded for the device, then carried as latin-1."""
+    return fit_name(name, limit, encoding).encode(encoding, errors="ignore").decode("latin-1")
+
+
+def _name_limit(c) -> int:
+    return 8 if getattr(c, "user_packet_size", 72) == 28 else 24  # old ZK6 firmware keeps 8 bytes
+
+
+def _read_users(c) -> tuple[list[dict], str]:
+    users, found = [], []
+    for u in c.get_users():
+        code = str(u.user_id).strip()
+        name, enc = decode_name(u.name, code)
+        found.append(enc)
+        users.append({"code": code, "name": name, "uid": u.uid, "obj": u})
+    return users, name_encoding(found)
 
 
 def pull(ip: str, port: int = 4370, password: int = 0) -> dict:
     with _conn(ip, port, password) as c:
-        users = [{"code": str(u.user_id), "name": (u.name or "").strip()} for u in c.get_users()]
-        recs = [{"code": str(a.user_id), "ts": a.timestamp.strftime("%Y-%m-%d %H:%M:%S"), "punch": a.punch}
+        users, enc = _read_users(c)
+        recs = [{"code": str(a.user_id).strip(), "ts": a.timestamp.strftime("%Y-%m-%d %H:%M:%S"), "punch": a.punch}
                 for a in c.get_attendance()]
-    return {"users": users, "records": recs}
+    return {"users": [{"code": u["code"], "name": u["name"]} for u in users], "records": recs,
+            "name_encoding": enc, "unnamed": sum(1 for u in users if not u["name"])}
 
 
 def set_time(ip: str, port: int = 4370, password: int = 0) -> None:
@@ -76,14 +137,16 @@ def set_time(ip: str, port: int = 4370, password: int = 0) -> None:
 def push_users(ip: str, port: int, password: int, users: list[dict]) -> int:
     """Create or rename users on the terminal. Fingerprints are left untouched."""
     with _conn(ip, port, password) as c:
-        existing = {str(u.user_id): u for u in c.get_users()}
+        found, enc = _read_users(c)
+        existing = {u["code"]: u["obj"] for u in found}
+        limit = _name_limit(c)
         next_uid = max([u.uid for u in existing.values()] or [0]) + 1
         n = 0
         for u in users:
             code = str(u.get("code") or "").strip()
             if not code:
                 continue
-            name = fit_name(str(u.get("name") or ""))
+            name = encode_name(str(u.get("name") or ""), enc, limit)
             if code in existing:
                 old = existing[code]
                 c.set_user(uid=old.uid, name=name, privilege=old.privilege, password=old.password,
@@ -278,7 +341,7 @@ def pull_templates(ip: str, port: int = DEFAULT_PORT, password: int = 0) -> dict
     up and enrolled on another terminal that uses the same fingerprint algorithm.
     """
     with _conn(ip, port, password) as c:
-        by_uid = {u.uid: str(u.user_id) for u in c.get_users()}
+        by_uid = {u.uid: str(u.user_id).strip() for u in c.get_users()}
         try:
             algo = str(c.get_fp_version() or "")
         except Exception:  # noqa: BLE001
@@ -307,7 +370,8 @@ def push_templates(ip: str, port: int, password: int, people: list[dict], store:
         if store.get("algorithm") and algo and store["algorithm"] != algo:
             raise DeviceError(f"خوارزمية البصمة في هذا الجهاز ({algo}) تختلف عن الجهاز الذي سُحبت منه البصمات "
                               f"({store['algorithm']})، لذا لا يمكن نقلها إليه")
-        users = {str(u.user_id): u for u in c.get_users()}
+        found, enc = _read_users(c)
+        users = {u["code"]: u["obj"] for u in found}
         next_uid = max([u.uid for u in users.values()] or [0]) + 1
         for p in people:
             code = str(p.get("code") or "")
@@ -316,10 +380,10 @@ def push_templates(ip: str, port: int, password: int, people: list[dict], store:
                 skipped += 1
                 continue
             if code not in users:
-                c.set_user(uid=next_uid, name=fit_name(str(p.get("name") or "")), privilege=0, password="",
+                c.set_user(uid=next_uid, name=encode_name(str(p.get("name") or ""), enc, _name_limit(c)), privilege=0, password="",
                            group_id="", user_id=code)
                 next_uid += 1
-                users = {str(u.user_id): u for u in c.get_users()}
+                users = {str(u.user_id).strip(): u for u in c.get_users()}
             u = users[code]
             c.save_user_template(u, [Finger(u.uid, f["fid"], f["valid"], bytes.fromhex(f["template"])) for f in fingers])
             done += 1

@@ -18,8 +18,10 @@ os.environ["HOME"] = tempfile.mkdtemp()  # keep test data out of the real profil
 
 
 class FakeUser:
+    """A user as the terminal stores it: the name is raw bytes, in whatever encoding enrolled it."""
     def __init__(self, uid, name, user_id, privilege=0, password="", group_id="", card=0):
-        self.uid, self.name, self.user_id = uid, name, user_id
+        self.raw = name if isinstance(name, bytes) else name.encode("utf-8")
+        self.uid, self.user_id = uid, user_id
         self.privilege, self.password, self.group_id, self.card = privilege, password, group_id, card
 
 
@@ -36,13 +38,19 @@ class FakeFinger:
 class FakeConn:
     log: list = []
 
-    def __init__(self, dev):
-        self.dev = dev
+    def __init__(self, dev, encoding="UTF-8"):
+        self.dev, self.encoding = dev, encoding
+
+    def _view(self, u):  # what pyzk hands back: name decoded with the connection's encoding, ignoring errors
+        name = u.raw.decode(self.encoding, errors="ignore").strip() or f"NN-{u.user_id}"
+        v = FakeUser(u.uid, b"", u.user_id, u.privilege, u.password, u.group_id, u.card)
+        v.name = name
+        return v
 
     def disable_device(self): FakeConn.log.append("disable")
     def enable_device(self): FakeConn.log.append("enable")
     def disconnect(self): FakeConn.log.append("disconnect")
-    def get_users(self): return list(self.dev["users"].values())
+    def get_users(self): return [self._view(u) for u in self.dev["users"].values()]
     def get_attendance(self): return self.dev["att"]
     def set_time(self, t): self.dev["time"] = t
     def get_serialnumber(self): return "BOCK201460123"
@@ -66,7 +74,8 @@ class FakeConn:
         self.users, self.fingers, self.records = len(self.dev["users"]), 4, len(self.dev["att"])
 
     def set_user(self, uid, name, privilege=0, password="", group_id="", user_id="", card=0):
-        self.dev["users"][user_id] = FakeUser(uid, name, user_id, privilege, password, group_id, card)
+        raw = name.encode(self.encoding, errors="ignore").ljust(24, b"\x00")[:24].rstrip(b"\x00")
+        self.dev["users"][user_id] = FakeUser(uid, raw, user_id, privilege, password, group_id, card)
 
 
 DEVICE = {
@@ -80,15 +89,15 @@ class FakeZK:
     reachable = True
     comm_key = 0
 
-    def __init__(self, ip, port=4370, timeout=60, password=0, force_udp=False, ommit_ping=False):
-        self.password = password
+    def __init__(self, ip, port=4370, timeout=60, password=0, force_udp=False, ommit_ping=False, encoding="UTF-8"):
+        self.password, self.encoding = password, encoding
 
     def connect(self):
         if not FakeZK.reachable:
             raise OSError("timed out")
         if self.password != FakeZK.comm_key:
             raise Exception("Unauthenticated")  # what pyzk raises for a wrong Comm Key
-        return FakeConn(DEVICE)
+        return FakeConn(DEVICE, self.encoding)
 
 
 sys.modules["zk"] = types.SimpleNamespace(ZK=FakeZK)
@@ -137,12 +146,42 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue("عبد الرحمن محمد جاسم الربيعي".startswith(name))
         self.assertEqual(zk_bridge.fit_name("Ali"), "Ali")
 
+    def test_pull_reads_utf8_and_windows_arabic_names(self):
+        saved = dict(DEVICE["users"])
+        try:
+            DEVICE["users"]["2001"] = FakeUser(10, "علي حسين".encode("cp1256"), "2001")  # old software / firmware
+            DEVICE["users"]["2002"] = FakeUser(11, "زينب".encode("utf-8"), "2002")
+            cut = "عبد الرحمن محمد جاسم".encode("utf-8")[:23]  # terminal cut the last letter in half
+            DEVICE["users"]["2003"] = FakeUser(12, cut, "2003")
+            out = zk_bridge.pull("192.168.1.201")
+            names = {u["code"]: u["name"] for u in out["users"]}
+            self.assertEqual(names["2001"], "علي حسين")
+            self.assertEqual(names["2002"], "زينب")
+            self.assertTrue("عبد الرحمن محمد جاسم".startswith(names["2003"]) and len(names["2003"]) >= 10)
+            self.assertEqual(names["1001"], "Ahmed")
+            self.assertEqual(names["1002"], "")  # no name stored: not "NN-1002"
+            self.assertEqual(out["unnamed"], 1)
+            self.assertEqual(out["name_encoding"], "cp1256")
+            # writing back keeps the device's own encoding, so its screen shows Arabic, not garbage
+            zk_bridge.push_users("192.168.1.201", 4370, 0, [{"code": "2002", "name": "زينب علي"}])
+            self.assertEqual(DEVICE["users"]["2002"].raw.decode("cp1256"), "زينب علي")
+        finally:
+            DEVICE["users"].clear()
+            DEVICE["users"].update(saved)
+
+    def test_decode_name_cases(self):
+        wire = lambda b: b.decode("latin-1")
+        self.assertEqual(zk_bridge.decode_name(wire("أحمد".encode()), "5"), ("أحمد", "utf-8"))
+        self.assertEqual(zk_bridge.decode_name(wire("أحمد".encode("cp1256")), "5"), ("أحمد", "cp1256"))
+        self.assertEqual(zk_bridge.decode_name("NN-5", "5"), ("", None))
+        self.assertEqual(zk_bridge.decode_name(" Ali \x00junk", "5"), ("Ali", None))
+
     def test_push_users_updates_and_adds(self):
         n = zk_bridge.push_users("192.168.1.201", 4370, 0, [{"code": "1001", "name": "أحمد كاظم"},
                                                           {"code": "1003", "name": "زينب"}, {"code": ""}])
         self.assertEqual(n, 2)
         self.assertEqual(DEVICE["users"]["1001"].uid, 1)  # existing user keeps its slot
-        self.assertEqual(DEVICE["users"]["1001"].name, "أحمد كاظم")
+        self.assertEqual(DEVICE["users"]["1001"].raw.decode("utf-8"), "أحمد كاظم")
         self.assertEqual(DEVICE["users"]["1003"].uid, 3)
 
 

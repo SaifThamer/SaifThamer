@@ -238,7 +238,7 @@ const API={server:false};
 const RANK={viewer:1,supervisor:2,admin:3};
 const ROLE={admin:'مدير النظام',supervisor:'مشرف',viewer:'مشاهد'};
 const can=r=>!API.server||(!!ME&&RANK[ME.role]>=RANK[r]);
-const SUP_ACTS='saveSettings addEmp editEmp delEmp addDept editDept delDept addShift editShift delShift addDev editDev delDev sync syncAll scan scanAgain addFound pwFound testDev devTime uploadUsers importDat addPunch delPunch addLeave editLeave delLeave addHol delHol restore demo wipe empPhoto delPhoto importPhotos setLogo delLogo'.split(' ');
+const SUP_ACTS='saveSettings devNames importNames addEmp editEmp delEmp addDept editDept delDept addShift editShift delShift addDev editDev delDev sync syncAll scan scanAgain addFound pwFound testDev devTime uploadUsers importDat addPunch delPunch addLeave editLeave delLeave addHol delHol restore demo wipe empPhoto delPhoto importPhotos setLogo delLogo'.split(' ');
 const ADMIN_ACTS='fpPull fpPush addUser editUser delUser openData'.split(' ');
 const needFor=a=>ADMIN_ACTS.includes(a)?'admin':SUP_ACTS.includes(a)?'supervisor':'viewer';
 const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('');
@@ -341,8 +341,8 @@ function form(title,fields,vals,onSave){
       if(x.req&&(o[x.k]===''||o[x.k]==null)){$('#ferr').textContent='الحقل «'+x.label+'» مطلوب';el.focus();return}}
     const err=onSave(o);if(err){$('#ferr').textContent=err;return}closeM()};
 }
-function confirmBox(msg,yes){
-  $('#dlg').innerHTML=`<h3>تأكيد</h3><p>${esc(msg)}</p><div class="acts"><button class="btn p" id="cy" style="background:var(--red);border-color:var(--red)">نعم، احذف</button><button class="btn" id="cn">إلغاء</button></div>`;
+function confirmBox(msg,yes,label){
+  $('#dlg').innerHTML=`<h3>تأكيد</h3><p>${esc(msg)}</p><div class="acts"><button class="btn p" id="cy"${label?'':' style="background:var(--red);border-color:var(--red)"'}>${esc(label||'نعم، احذف')}</button><button class="btn" id="cn">إلغاء</button></div>`;
   $('#modal').hidden=false;$('#cn').onclick=closeM;$('#cy').onclick=()=>{closeM();yes()};
 }
 $('#modal').onclick=e=>{if(e.target.id=='modal')closeM()};
@@ -387,7 +387,7 @@ V.employees=()=>{
   const list=S.emps.filter(e=>(!dp||e.dept==dp)&&(!q||(e.name+e.code+e.title).includes(q)));
   const m=today().slice(0,7),days=monthDays(m);
   const pct=e=>{const rs=days.map(d=>calc(e,d)).filter(r=>['present','late','absent'].includes(r.status));return rs.length?Math.round(rs.filter(r=>r.status!='absent').length/rs.length*100)+'%':'—'};
-  return head('الموظفون',`${S.emps.length} موظف في ${S.depts.length} أقسام`,`<button class="btn" data-act="importPhotos">استيراد صور من الجهاز (USB)</button><button class="btn" data-act="uploadUsers">رفع الموظفين إلى الأجهزة</button><button class="btn p" data-act="addEmp">إضافة موظف</button>`)+
+  return head('الموظفون',`${S.emps.length} موظف في ${S.depts.length} أقسام`,`<button class="btn" data-act="importPhotos">استيراد صور من الجهاز (USB)</button><button class="btn" data-act="importNames">لصق أسماء من Excel</button><button class="btn" data-act="uploadUsers">رفع الموظفين إلى الأجهزة</button><button class="btn p" data-act="addEmp">إضافة موظف</button>`)+
   `<div class="bar-tools"><input class="inp grow" id="eq" placeholder="بحث بالاسم أو رقم البصمة أو الوظيفة" value="${esc(q)}"><select class="inp" id="ed"><option value="">كل الأقسام</option>${S.depts.map(d=>`<option value="${d.id}" ${d.id==dp?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
   <div class="card" style="padding:0"><div class="scroll">${list.length?`<table class="stack"><thead><tr><th>الموظف</th><th>رقم البصمة</th><th>الوظيفة</th><th>القسم</th><th>الوردية</th><th>البصمات</th><th>حضور هذا الشهر</th><th></th></tr></thead><tbody>${list.map(e=>`<tr><td><div class="who">${av(e)}<b>${esc(e.name)}</b></div></td><td class="n">${esc(e.code)}</td><td>${esc(e.title)}</td><td>${esc(deptName(e.dept))}</td><td>${esc(shiftName(e.shift))}</td><td class="n">${fpBadge(e)}</td><td class="n">${pct(e)}</td><td class="ops"><button class="btn s" data-act="card" data-id="${e.id}">بطاقة الدوام</button><button class="btn s" data-act="empPhoto" data-id="${e.id}">${photoSrc(e)?'تغيير الصورة':'إضافة صورة'}</button><button class="btn s" data-act="editEmp" data-id="${e.id}">تعديل</button><button class="btn s d" data-act="delEmp" data-id="${e.id}">حذف</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">لا يوجد موظفون مطابقون.</p>'}</div></div>`;
 };
@@ -405,7 +405,7 @@ const shiftFields=[{k:'name',label:'اسم الوردية',req:1,w:1},{k:'start'
 
 V.devices=()=>head('أجهزة البصمة','اتصال مباشر عبر الشبكة أو استيراد ملف الفلاشة',`<button class="btn" data-act="importDat">استيراد ملف من الفلاشة (USB)</button><button class="btn" data-act="addDev">إضافة يدوية</button><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button>`)+
   (API.server?'':`<div class="info">أنت تستخدم نسخة المتصفح. الاتصال المباشر بالأجهزة يعمل في نسخة ويندوز المثبّتة. هنا يمكنك استيراد ملف السجلات من الفلاشة، مثل <code>1_attlog.dat</code>.</div>`)+
-  `<div class="cards">${S.devices.map(d=>`<section class="card"><div class="dev"><svg viewBox="0 0 62 80" width="62" height="80"><rect x="4" y="2" width="54" height="76" rx="8" fill="var(--side)"/><rect x="11" y="9" width="40" height="24" rx="3" fill="var(--prs)"/><text x="31" y="25" text-anchor="middle" font-size="9" fill="var(--pr)" font-family="sans-serif">${hhmm(new Date().getHours()*60+new Date().getMinutes())}</text><ellipse cx="31" cy="56" rx="11" ry="13" fill="#9fb9d4"/><path d="M25 56c0-4 2.5-7 6-7s6 3 6 7M28 62c.5-2 .8-4 .8-6a2.2 2.2 0 014.4 0c0 3-.3 5-1 7" stroke="var(--side)" stroke-width="1.4" fill="none"/></svg><div><h2 style="margin-bottom:4px">${esc(d.name)}</h2><div class="sub"><span class="dot ${d.ok?'ok':''}"></span>${esc([d.model,d.location].filter(Boolean).join(' · ')||'—')}</div><dl class="kv"><dt>العنوان</dt><dd dir="ltr" style="text-align:right">${esc(d.ip)}:${esc(d.port)}</dd>${d.serial?`<dt>الرقم التسلسلي</dt><dd dir="ltr" style="text-align:right">${esc(d.serial)}</dd>`:''}${d.firmware?`<dt>النظام</dt><dd dir="ltr" style="text-align:right">${esc(d.firmware)}</dd>`:''}${d.users!=null?`<dt>المسجّلون</dt><dd>${esc(d.users)} مستخدم · ${esc(d.records??0)} حركة</dd>`:''}<dt>آخر مزامنة</dt><dd>${esc(d.lastSync||'لم تتم')}</dd>${d.info?`<dt>آخر نتيجة</dt><dd>${esc(d.info)}</dd>`:''}</dl></div></div><div class="acts" style="margin-top:14px"><button class="btn s p" data-act="sync" data-id="${d.id}">سحب البصمات</button><button class="btn s" data-act="testDev" data-id="${d.id}">اختبار الاتصال</button><button class="btn s" data-act="fpPull" data-id="${d.id}">سحب البصمات المسجّلة</button><button class="btn s" data-act="fpPush" data-id="${d.id}">نقل البصمات إلى هذا الجهاز</button><button class="btn s" data-act="devTime" data-id="${d.id}">ضبط الوقت</button><button class="btn s" data-act="editDev" data-id="${d.id}">تعديل</button><button class="btn s d" data-act="delDev" data-id="${d.id}">حذف</button></div></section>`).join('')||`<div class="hero" style="grid-column:1/-1"><h2 style="margin:0">لم تُضف أجهزة بعد</h2><p class="sub" style="margin:0">يبحث البرنامج في شبكتك عن أجهزة البصمة ويجلب عنوان كل جهاز وبيانات الاتصال به تلقائياً.</p><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button></div>`}</div>`;
+  `<div class="cards">${S.devices.map(d=>`<section class="card"><div class="dev"><svg viewBox="0 0 62 80" width="62" height="80"><rect x="4" y="2" width="54" height="76" rx="8" fill="var(--side)"/><rect x="11" y="9" width="40" height="24" rx="3" fill="var(--prs)"/><text x="31" y="25" text-anchor="middle" font-size="9" fill="var(--pr)" font-family="sans-serif">${hhmm(new Date().getHours()*60+new Date().getMinutes())}</text><ellipse cx="31" cy="56" rx="11" ry="13" fill="#9fb9d4"/><path d="M25 56c0-4 2.5-7 6-7s6 3 6 7M28 62c.5-2 .8-4 .8-6a2.2 2.2 0 014.4 0c0 3-.3 5-1 7" stroke="var(--side)" stroke-width="1.4" fill="none"/></svg><div><h2 style="margin-bottom:4px">${esc(d.name)}</h2><div class="sub"><span class="dot ${d.ok?'ok':''}"></span>${esc([d.model,d.location].filter(Boolean).join(' · ')||'—')}</div><dl class="kv"><dt>العنوان</dt><dd dir="ltr" style="text-align:right">${esc(d.ip)}:${esc(d.port)}</dd>${d.serial?`<dt>الرقم التسلسلي</dt><dd dir="ltr" style="text-align:right">${esc(d.serial)}</dd>`:''}${d.firmware?`<dt>النظام</dt><dd dir="ltr" style="text-align:right">${esc(d.firmware)}</dd>`:''}${d.users!=null?`<dt>المسجّلون</dt><dd>${esc(d.users)} مستخدم · ${esc(d.records??0)} حركة</dd>`:''}<dt>آخر مزامنة</dt><dd>${esc(d.lastSync||'لم تتم')}</dd>${d.info?`<dt>آخر نتيجة</dt><dd>${esc(d.info)}</dd>`:''}</dl></div></div><div class="acts" style="margin-top:14px"><button class="btn s p" data-act="sync" data-id="${d.id}">سحب البصمات</button><button class="btn s" data-act="devNames" data-id="${d.id}">تحديث الأسماء من الجهاز</button><button class="btn s" data-act="testDev" data-id="${d.id}">اختبار الاتصال</button><button class="btn s" data-act="fpPull" data-id="${d.id}">سحب البصمات المسجّلة</button><button class="btn s" data-act="fpPush" data-id="${d.id}">نقل البصمات إلى هذا الجهاز</button><button class="btn s" data-act="devTime" data-id="${d.id}">ضبط الوقت</button><button class="btn s" data-act="editDev" data-id="${d.id}">تعديل</button><button class="btn s d" data-act="delDev" data-id="${d.id}">حذف</button></div></section>`).join('')||`<div class="hero" style="grid-column:1/-1"><h2 style="margin:0">لم تُضف أجهزة بعد</h2><p class="sub" style="margin:0">يبحث البرنامج في شبكتك عن أجهزة البصمة ويجلب عنوان كل جهاز وبيانات الاتصال به تلقائياً.</p><button class="btn p" data-act="scan">بحث تلقائي عن الأجهزة</button></div>`}</div>`;
 const devFields=[{k:'name',label:'اسم الجهاز',req:1,w:1},{k:'ip',label:'عنوان IP',req:1,ltr:1},{k:'port',label:'المنفذ',type:'number',def:4370},{k:'model',label:'الموديل'},{k:'location',label:'الموقع'},{k:'password',label:'كلمة سر الاتصال (Comm Key)',type:'number',def:0,w:1}];
 
 V.punches=()=>{
@@ -489,15 +489,33 @@ window.addEventListener('hashchange',render);
 
 async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({error:'استجابة غير صالحة'}));if(!r.ok||j.error){if(j.login)gate('login');const e=new Error(j.error||'فشل الطلب');e.auth=!!j.auth;throw e}return j}
 function mergePunches(recs,src,dev){const have=new Set(S.punches.map(p=>p.code+'|'+p.ts));let n=0;for(const x of recs){const k=x.code+'|'+x.ts;if(have.has(k))continue;have.add(k);S.punches.push({id:nid(),code:x.code,ts:x.ts,src,dev});n++}return n}
-async function syncDev(d,quiet){
+const placeholderName=(e)=>!e.name||e.name=='موظف '+e.code||/^NN-/.test(e.name);
+// Demo records were all created with ids below 1000 (S.seq starts there); a real device replaces them.
+function dropSample(d){if(!S.sample)return 0;const n=S.emps.length,demo=x=>x.id<1000;
+  S.emps=S.emps.filter(x=>!demo(x));S.punches=S.punches.filter(x=>!demo(x));S.leaves=S.leaves.filter(x=>!demo(x));S.holidays=S.holidays.filter(x=>!demo(x));
+  S.devices=S.devices.filter(x=>x===d||!demo(x)||x.ok||x.serial);S.sample=false;return n-S.emps.length}
+function applyUsers(users,overwrite){let added=0,named=0;
+  for(const u of users||[]){const e=empByCode(u.code);
+    if(!e){S.emps.push({id:nid(),code:u.code,name:u.name||('موظف '+u.code),title:'',dept:S.depts[0]?.id||0,shift:S.shifts[0]?.id||0,phone:'',hired:''});added++}
+    else if(u.name&&e.name!=u.name&&(overwrite||placeholderName(e))){e.name=u.name;named++}}
+  return {added,named}}
+// "1001<TAB>أحمد علي" lines pasted from Excel / the old ZKTeco program; columns may come in either order.
+function parseNames(text){const out=[];
+  for(const line of String(text||'').split(/\r?\n/)){const cells=line.split(/\t|;|,/).map(c=>c.trim()).filter(Boolean);
+    const code=cells.find(c=>/^\d{1,12}$/.test(c)),name=cells.find(c=>c!=code&&!/^[\d\s:\/-]+$/.test(c));
+    if(code&&name)out.push({code:String(+code),name})}
+  return out}
+async function syncDev(d,quiet,overwrite){
   if(!API.server){toast('الاتصال المباشر متاح في نسخة ويندوز المثبّتة. استخدم استيراد ملف USB.');return 0}
   if(!quiet)toast('جارٍ الاتصال بـ '+d.name+'…');
   try{const j=await api('api/device/sync',{ip:d.ip,port:d.port,password:d.password||0});
-    const n=mergePunches(j.records,'device',d.id);let nu=0;
-    for(const u of j.users||[])if(!empByCode(u.code)){S.emps.push({id:nid(),code:u.code,name:u.name||('موظف '+u.code),title:'',dept:S.depts[0]?.id||0,shift:S.shifts[0]?.id||0,phone:'',hired:''});nu++}
-    d.ok=true;d.lastSync=today()+' '+clk(nowMin());d.info=`${n} حركة جديدة${nu?' · '+nu+' موظف جديد':''}`;save();render();toast(d.name+': '+d.info);return n}
+    const demo=(j.users||[]).length?dropSample(d):0;
+    const n=mergePunches(j.records,'device',d.id);const {added,named}=applyUsers(j.users,overwrite);
+    const parts=[n+' حركة جديدة'];if(added)parts.push(added+' موظف جديد');if(named)parts.push('تحديث '+named+' اسم');
+    if(j.unnamed)parts.push(j.unnamed+' بلا اسم في الجهاز');if(demo)parts.push('أُزيلت البيانات التجريبية');
+    d.ok=true;d.lastSync=today()+' '+clk(nowMin());d.info=parts.join(' · ');d.unnamed=j.unnamed||0;save();render();toast(d.name+': '+d.info);return n}
   catch(e){
-    if(!e.auth&&d.serial&&!d._retry){try{toast('لم يستجب '+d.name+'، جارٍ البحث عنه في الشبكة…');const j=await api('api/device/scan',{});if(autoFix(j.devices)){d._retry=1;const n=await syncDev(d,quiet);delete d._retry;return n}}catch{}}
+    if(!e.auth&&d.serial&&!d._retry){try{toast('لم يستجب '+d.name+'، جارٍ البحث عنه في الشبكة…');const j=await api('api/device/scan',{});if(autoFix(j.devices)){d._retry=1;const n=await syncDev(d,quiet,overwrite);delete d._retry;return n}}catch{}}
     d.ok=false;d.info='فشل: '+e.message;save();render();toast(d.name+': '+e.message);return 0}
 }
 const devLabel=d=>d.name||d.model||'جهاز ZKTeco';
@@ -644,6 +662,10 @@ document.addEventListener('click',async ev=>{
   if(a=='addDev'||a=='editDev'){const d=a=='editDev'?find(S.devices):null;form(d?'تعديل جهاز':'إضافة جهاز',devFields,d||{port:4370},o=>{if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(o.ip))return'عنوان IP غير صحيح';mutate(()=>d?Object.assign(d,o):S.devices.push({id:nid(),...o}),'تم حفظ الجهاز')})}
   if(a=='delDev')confirmBox('حذف هذا الجهاز من القائمة؟',()=>mutate(()=>S.devices=S.devices.filter(x=>x.id!=id),'تم حذف الجهاز'));
   if(a=='sync')syncDev(find(S.devices));
+  if(a=='importNames')form('لصق أسماء الموظفين',[{k:'rows',label:'انسخ من Excel أو من البرنامج القديم عمودَي «رقم الموظف» و«الاسم» والصقهما هنا، كل موظف في سطر',type:'area',req:1}],{},o=>{
+    const users=parseNames(o.rows);if(!users.length)return 'لم يُعثر على أسطر فيها رقم موظف واسم';
+    const {added,named}=applyUsers(users,true);save();closeM();render();toast(`تم: ${named} اسم محدَّث · ${added} موظف جديد`)});
+  if(a=='devNames'){const d=find(S.devices);confirmBox(`جلب أسماء الموظفين من «${d.name}» واستبدال الأسماء في البرنامج بها لكل رقم موظف موجود في الجهاز؟ الموظفون الذين ليس لهم اسم في الجهاز تبقى أسماؤهم كما هي.`,()=>syncDev(d,false,true),'نعم، حدّث الأسماء')}
   if(a=='scan')scanDevices();
   if(a=='scanAgain'){V.scanNet=$('#scanNet').value.trim();scanDevices()}
   if(a=='addFound')addFound(V.scan.devices[+b.dataset.i]);
