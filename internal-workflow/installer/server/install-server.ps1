@@ -184,6 +184,10 @@ try {
 catch {
     Step "ERROR: $($_.Exception.Message)"
     Write-Output $_.ScriptStackTrace
+    $reason = Join-Path $DataDir 'logs\startup-error.txt'
+    if (Test-Path $reason) { Get-Content $reason -Encoding UTF8 }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 8 -ErrorAction SilentlyContinue |
+        ForEach-Object { "    [$($_.ProviderName) $($_.Id)] $($_.Message)" }
     if ($StartedFresh -and -not (Test-Path (Join-Path $DataDir 'server.json'))) {
         # Setup did not finish, so there is no data yet. Undo this run to let the installer be started again.
         Stop-Service $DbService -Force -ErrorAction SilentlyContinue
