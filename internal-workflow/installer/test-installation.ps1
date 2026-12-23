@@ -2,7 +2,8 @@
   Installs the built server on THIS computer, checks it, upgrades it, restores a backup and removes it again.
   For a disposable test computer only. Needs PowerShell 7 with administrator rights.
 #>
-param([Parameter(Mandatory)] [string] $SetupDir, [switch] $IUnderstandThisIsATestComputer)
+param([Parameter(Mandatory)] [string] $SetupDir, [switch] $IUnderstandThisIsATestComputer,
+    [string] $UpdateSetup = "", [string] $UpdateVersion = "", [string] $Screenshots = "$env:TEMP\iw-screenshots")
 $ErrorActionPreference = 'Stop'
 if (-not $IUnderstandThisIsATestComputer) { throw 'This installs, changes and removes the server. Run it on a test computer only.' }
 if (Get-Service InternalWorkflow* -ErrorAction SilentlyContinue) { throw 'The server is already installed here.' }
@@ -111,9 +112,13 @@ Check 'restored to the time of the backup' (@(Api GET 'org').Count -eq 1)
 SignInManager
 Check 'service can store files after a restore' ((Invoke-WebRequest -Method Post -SkipCertificateCheck -Uri "$url/transactions/$transaction/files?fileId=$([guid]::NewGuid())&name=again.txt" -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/octet-stream' -Body $bytes).StatusCode -lt 300)
 
-Write-Host '--- Signed client update'
-& $exe publish-update --data $data --file "$app\ClientPackage\ClientSetup.exe" --version 1.0.1 --key "$data\update-private.pem"
-Check 'publish-update' ($LASTEXITCODE -eq 0)
+Write-Host '--- The client on the desktop, and a signed update'
+if (-not $UpdateSetup) { throw 'Give -UpdateSetup and -UpdateVersion: a client installer newer than the installed one.' }
+$publish = {
+    & $exe publish-update --data $data --file $UpdateSetup --version $UpdateVersion --key "$data\update-private.pem"
+    Check 'publish-update' ($LASTEXITCODE -eq 0)
+}
+& "$PSScriptRoot\test-client.ps1" -User 'manager' -Password "New$password" -Screenshots $Screenshots -PublishUpdate $publish -UpdatedVersion $UpdateVersion -TransactionTitle 'خارطة القطاع السابع'
 
 Write-Host '--- Uninstall'
 Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait

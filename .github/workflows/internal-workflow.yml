@@ -63,8 +63,20 @@ jobs:
       - name: Build the installers
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File installer\build.ps1
-      - name: Install, upgrade, restore and uninstall on this machine
-        run: ./installer/test-installation.ps1 -SetupDir "$PWD\artifacts\setup" -IUnderstandThisIsATestComputer
+      - name: Build a newer client for the update test
+        run: |
+          dotnet publish src/InternalWorkflow.Client -c Release -r win-x64 --self-contained -p:Version=1.0.1 -p:DebugType=none -o artifacts/client-update
+          if ($LASTEXITCODE) { throw 'publish failed' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DAppVersion=1.0.1 "/DOutDir=$PWD\artifacts\update" "/DClientDir=$PWD\artifacts\client-update" installer\client\client.iss
+          if ($LASTEXITCODE) { throw 'ISCC failed' }
+      - name: Install, use, upgrade, restore, update and uninstall on this machine
+        run: ./installer/test-installation.ps1 -SetupDir "$PWD\artifacts\setup" -IUnderstandThisIsATestComputer -UpdateSetup "$PWD\artifacts\update\ClientSetup.exe" -UpdateVersion 1.0.1 -Screenshots "$PWD\artifacts\screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-screenshots
+          path: internal-workflow/artifacts/screenshots/*.png
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: internal-workflow-setup

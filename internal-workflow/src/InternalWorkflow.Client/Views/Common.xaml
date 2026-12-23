@@ -94,8 +94,8 @@
         <StackPanel>
           <Border Width="46" Height="46" CornerRadius="8" Background="{StaticResource Primary}" HorizontalAlignment="Left"><Path Style="{StaticResource Icon}" Width="24" Height="24" Data="{StaticResource I.flow}" Stroke="White" /></Border>
           <TextBlock Text="{Binding Heading}" Style="{StaticResource H1}" Margin="0,14,0,2" TextWrapping="Wrap" /><TextBlock Text="{l:T login.subtitle}" Style="{StaticResource Muted}" Margin="0,0,0,22" />
-          <TextBlock Text="{l:T username}" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" Margin="0,0,0,12" />
-          <TextBlock Text="{l:T password}" Style="{StaticResource FieldLabel}" /><PasswordBox x:Name="pw" FlowDirection="LeftToRight" Margin="0,0,0,14" />
+          <TextBlock Text="{l:T username}" Style="{StaticResource FieldLabel}" /><TextBox AutomationProperties.Name="{l:T username}" Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" Margin="0,0,0,12" />
+          <TextBlock Text="{l:T password}" Style="{StaticResource FieldLabel}" /><PasswordBox x:Name="pw" AutomationProperties.Name="{l:T password}" FlowDirection="LeftToRight" Margin="0,0,0,14" />
           <TextBlock Text="{Binding Problem}" Style="{StaticResource ErrorText}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Show}}" />
           <Button Content="{l:T login}" IsDefault="True" Style="{StaticResource PrimaryButton}" MinHeight="38" Command="{Binding SignInCommand}" CommandParameter="{Binding ElementName=pw}" />
           <DockPanel Margin="0,20,0,0"><Ellipse Width="8" Height="8" Margin="0,0,8,0"><Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="#C98A16" /><Style.Triggers><DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter Property="Fill" Value="#2E8B57" /></DataTrigger></Style.Triggers></Style></Ellipse.Style></Ellipse><TextBlock Text="{Binding Connection}" Style="{StaticResource Muted}" TextWrapping="Wrap" /></DockPanel>
@@ -114,13 +114,13 @@
           <Border.Style><Style TargetType="Border"><Setter Property="Width" Value="226" /><Style.Triggers><DataTrigger Binding="{Binding Collapsed}" Value="True"><Setter Property="Width" Value="60" /></DataTrigger></Style.Triggers></Style></Border.Style>
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="12,14,12,10">
-              <ToggleButton DockPanel.Dock="Left" IsChecked="{Binding Collapsed}" Width="34" Height="34" ToolTip="{Binding Heading}" Foreground="{StaticResource MutedInk}" Cursor="Hand"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" CornerRadius="4"><Path Style="{StaticResource Icon}" Data="{StaticResource I.menu}" /></Border></ControlTemplate></ToggleButton.Template></ToggleButton>
+              <ToggleButton DockPanel.Dock="Left" IsChecked="{Binding Collapsed}" Width="34" Height="34" ToolTip="{Binding Heading}" AutomationProperties.Name="{Binding Heading}" Foreground="{StaticResource MutedInk}" Cursor="Hand"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" CornerRadius="4"><Path Style="{StaticResource Icon}" Data="{StaticResource I.menu}" /></Border></ControlTemplate></ToggleButton.Template></ToggleButton>
               <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding Collapsed, Converter={StaticResource Show}, ConverterParameter=not}" />
             </DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="8"><Button Style="{StaticResource LinkButton}" HorizontalContentAlignment="Left" Command="{Binding SwitchModeCommand}" Visibility="{Binding CanSwitchMode, Converter={StaticResource Show}}">
               <StackPanel Orientation="Horizontal" Margin="5,4"><Path Style="{StaticResource Icon}" Data="{StaticResource I.server}" /><TextBlock Margin="12,0,0,0" Visibility="{Binding Collapsed, Converter={StaticResource Show}, ConverterParameter=not}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="{l:T nav.admin}" /><Style.Triggers><DataTrigger Binding="{Binding AdminMode}" Value="True"><Setter Property="Text" Value="{l:T nav.dashboard}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel></Button></StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding Menu}" Margin="8,0" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
-              <Button x:Name="b" Style="{StaticResource IconButton}" Width="Auto" HorizontalContentAlignment="Stretch" Padding="12,0" MinHeight="38" Margin="0,1" ToolTip="{Binding Text}" CommandParameter="{Binding Key}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+              <Button x:Name="b" Style="{StaticResource IconButton}" Width="Auto" HorizontalContentAlignment="Stretch" Padding="12,0" MinHeight="38" Margin="0,1" ToolTip="{Binding Text}" AutomationProperties.Name="{Binding Text}" CommandParameter="{Binding Key}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
                 <DockPanel>
                   <Path DockPanel.Dock="Left" Style="{StaticResource Icon}" l:Attached.Icon="{Binding Icon}" />
                   <Border DockPanel.Dock="Right" Background="{StaticResource Primary}" CornerRadius="9" MinWidth="18" Padding="5,1" VerticalAlignment="Center" Visibility="{Binding Badge, Converter={StaticResource Show}}"><TextBlock Text="{Binding Badge}" Foreground="White" FontSize="11" HorizontalAlignment="Center" /></Border>
@@ -140,10 +140,10 @@
         </Border>
         <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="18,10">
           <DockPanel>
-            <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="0,0,8,0" Command="{Binding GoBackCommand}" ToolTip="{l:T back}" Visibility="{Binding CanGoBack, Converter={StaticResource Show}}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.back}" /></Button>
-            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding SignOutCommand}" ToolTip="{l:T logout}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.exit}" /></Button>
+            <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="0,0,8,0" Command="{Binding GoBackCommand}" ToolTip="{l:T back}" AutomationProperties.Name="{l:T back}" Visibility="{Binding CanGoBack, Converter={StaticResource Show}}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.back}" /></Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding SignOutCommand}" ToolTip="{l:T logout}" AutomationProperties.Name="{l:T logout}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.exit}" /></Button>
             <StackPanel DockPanel.Dock="Right" Margin="14,0,8,0" VerticalAlignment="Center"><TextBlock Text="{Binding UserName}" FontWeight="SemiBold" /><TextBlock Text="{Binding UserDetail}" Style="{StaticResource Muted}" FontSize="12" /></StackPanel>
-            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Current.LoadCommand}" ToolTip="{l:T refresh}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.refresh}" /></Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Current.LoadCommand}" ToolTip="{l:T refresh}" AutomationProperties.Name="{l:T refresh}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.refresh}" /></Button>
             <TextBlock Text="{Binding Current.Title}" Style="{StaticResource H1}" />
           </DockPanel>
         </Border>
