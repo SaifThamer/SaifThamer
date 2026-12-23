@@ -3,6 +3,8 @@ name: Internal Workflow - Windows build and test
 on:
   pull_request:
     paths: ["internal-workflow/**", ".github/workflows/internal-workflow.yml"]
+  push:
+    tags: ["internal-workflow-v*"] # publishes a release once everything below has passed
   workflow_dispatch:
 
 permissions:
@@ -82,3 +84,28 @@ jobs:
           name: internal-workflow-setup
           path: internal-workflow/artifacts/setup/*.exe
           retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/internal-workflow-v')
+    needs: [tests, installers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: internal-workflow-setup
+          path: internal-workflow/setup
+      - name: Publish the tested installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#internal-workflow-v}"
+          grep -q "<Version>$version</Version>" Directory.Build.props
+          (cd setup && sha256sum *.exe | tee SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" setup/* --verify-tag --title "نظام المعاملات والمهام الداخلي $version" --notes-file docs/release-notes.md
