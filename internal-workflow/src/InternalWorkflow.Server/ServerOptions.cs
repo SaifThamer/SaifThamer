@@ -38,7 +38,8 @@ public sealed class ServerOptions
     }
     public void Save() => PrivateFile.Write(Path.Combine(DataDir, FileName), JsonSerializer.SerializeToUtf8Bytes(this, new JsonSerializerOptions { WriteIndented = true }));
 
-    public X509Certificate2 LoadCertificate() => X509CertificateLoader.LoadPkcs12FromFile(CertificatePath, null, X509KeyStorageFlags.MachineKeySet);
+    // UserKeySet: the restricted service account may not write to the machine's key store. EphemeralKeySet does not work with Windows TLS.
+    public X509Certificate2 LoadCertificate() => X509CertificateLoader.LoadPkcs12FromFile(CertificatePath, null, X509KeyStorageFlags.UserKeySet);
 
     public static byte[] CreateCertificate(IEnumerable<string> hostNames)
     {
