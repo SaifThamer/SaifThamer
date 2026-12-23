@@ -140,13 +140,18 @@ begin
   Info.Add(CustomMessage('AdminUser'), False);
   Info.Add(CustomMessage('Password'), True);
   Info.Add(CustomMessage('Password2'), True);
-  Info.Values[0] := CustomMessage('ServerDefault');
-  Info.Values[1] := 'admin';
+  Info.Values[0] := ExpandConstant('{param:ServerName|' + CustomMessage('ServerDefault') + '}');
+  Info.Values[1] := ExpandConstant('{param:AdminUser|admin}');
+  if WizardSilent then begin
+    { Unattended installation: the password comes from an environment variable, because command lines are visible to other programs. }
+    Info.Values[2] := GetEnv('IW_ADMIN_PASSWORD');
+    Info.Values[3] := Info.Values[2];
+  end;
   Folders := CreateInputDirPage(Info.ID, CustomMessage('FoldersTitle'), '', CustomMessage('FoldersText'), False, '');
   Folders.Add(CustomMessage('DataFolder'));
   Folders.Add(CustomMessage('BackupFolder'));
-  Folders.Values[0] := ExpandConstant('{commonappdata}\InternalWorkflow\Server');
-  Folders.Values[1] := ExpandConstant('{sd}\InternalWorkflowBackups');
+  Folders.Values[0] := ExpandConstant('{param:DataDir|{commonappdata}\InternalWorkflow\Server}');
+  Folders.Values[1] := ExpandConstant('{param:BackupDir|{sd}\InternalWorkflowBackups}');
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -198,46 +203,54 @@ begin
   Result := (Length(S) > 3) and (S[2] = ':') and (S[3] = '\') and (Pos('"', S) = 0) and (Pos('%', S) = 0);
 end;
 
-function NextButtonClick(PageID: Integer): Boolean;
+function InfoProblem: String;
+begin
+  Result := '';
+  if (Trim(Info.Values[0]) = '') or (Pos('"', Info.Values[0]) > 0) or (Pos('%', Info.Values[0]) > 0) or not SimpleName(Info.Values[1]) then
+    Result := CustomMessage('BadName')
+  else if Info.Values[2] <> Info.Values[3] then
+    Result := CustomMessage('NoMatch')
+  else if not StrongPassword(Info.Values[2]) then
+    Result := CustomMessage('BadPassword');
+end;
+
+function FolderProblem: String;
 var
   D, B: String;
 begin
-  Result := True;
-  if PageID = Info.ID then begin
-    if (Trim(Info.Values[0]) = '') or (Pos('"', Info.Values[0]) > 0) or (Pos('%', Info.Values[0]) > 0) or not SimpleName(Info.Values[1]) then begin
-      MsgBox(CustomMessage('BadName'), mbError, MB_OK);
-      Result := False;
-    end else if Info.Values[2] <> Info.Values[3] then begin
-      MsgBox(CustomMessage('NoMatch'), mbError, MB_OK);
-      Result := False;
-    end else if not StrongPassword(Info.Values[2]) then begin
-      MsgBox(CustomMessage('BadPassword'), mbError, MB_OK);
-      Result := False;
-    end;
+  Result := '';
+  D := RemoveBackslashUnlessRoot(Folders.Values[0]);
+  B := RemoveBackslashUnlessRoot(Folders.Values[1]);
+  if not LocalFolder(D) or not LocalFolder(B) or (Pos(Lowercase(B) + '\', Lowercase(D) + '\') = 1) then
+    Result := CustomMessage('BadFolder')
+  else if not IsEmptyFolder(D) then
+    Result := CustomMessage('NotEmpty') + #13#10 + D
+  else if not IsEmptyFolder(B) then
+    Result := CustomMessage('NotEmpty') + #13#10 + B;
+end;
+
+function NextButtonClick(PageID: Integer): Boolean;
+var
+  Problem: String;
+begin
+  Problem := '';
+  if not WizardSilent then begin
+    if PageID = Info.ID then Problem := InfoProblem;
+    if PageID = Folders.ID then Problem := FolderProblem;
   end;
-  if PageID = Folders.ID then begin
-    D := RemoveBackslashUnlessRoot(Folders.Values[0]);
-    B := RemoveBackslashUnlessRoot(Folders.Values[1]);
-    if not LocalFolder(D) or not LocalFolder(B) or (Pos(Lowercase(B) + '\', Lowercase(D) + '\') = 1) then begin
-      MsgBox(CustomMessage('BadFolder'), mbError, MB_OK);
-      Result := False;
-    end else if not IsEmptyFolder(D) then begin
-      MsgBox(CustomMessage('NotEmpty') + #13#10 + D, mbError, MB_OK);
-      Result := False;
-    end else if not IsEmptyFolder(B) then begin
-      MsgBox(CustomMessage('NotEmpty') + #13#10 + B, mbError, MB_OK);
-      Result := False;
-    end;
-  end;
+  Result := Problem = '';
+  if not Result then MsgBox(Problem, mbError, MB_OK);
 end;
 
 { Before any program file is replaced: back up with the old version and stop the services. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if WizardSilent and not Upgrade then begin
-    Result := 'A first installation needs the wizard: it asks for the administrator password.';
-    exit;
+  { A silent installation does not stop on the wizard pages, so the answers are checked again here. }
+  if not Upgrade then begin
+    Result := InfoProblem;
+    if Result = '' then Result := FolderProblem;
+    if Result <> '' then exit;
   end;
   if Upgrade and FileExists(ExpandConstant('{app}\scripts\install-server.ps1')) then
     if not PowerShell('-Phase PrepareUpgrade -DataDir "' + SavedDataDir + '"', LogPath) then

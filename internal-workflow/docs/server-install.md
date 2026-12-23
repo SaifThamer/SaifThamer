@@ -33,6 +33,12 @@
 
 ويفتح في جدار الحماية TCP 47443 وUDP 47800 للشبكة الفرعية المحلية فقط.
 
+للتثبيت الصامت تُمرَّر كلمة المرور في متغير بيئة لا في سطر الأوامر:
+
+```powershell
+$env:IW_ADMIN_PASSWORD = Read-Host 'Password'; Start-Process .\ServerSetup.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DataDir="D:\InternalWorkflow" /BackupDir="E:\InternalWorkflowBackups"' -Wait; Remove-Item Env:IW_ADMIN_PASSWORD
+```
+
 ## بعد التثبيت مباشرة
 
 1. افتح «إدارة الخادم والنظام» وسجّل الدخول.

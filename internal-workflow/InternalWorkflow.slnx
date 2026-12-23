@@ -15,6 +15,7 @@
     <File Path="installer/build.ps1" />
     <File Path="installer/client/client.iss" />
     <File Path="installer/prereq/README.md" />
+    <File Path="installer/test-installation.ps1" />
     <File Path="installer/server/install-server.ps1" />
     <File Path="installer/server/server.iss" />
     <File Path="installer/server/uninstall-server.ps1" />
