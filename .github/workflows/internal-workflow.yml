@@ -108,4 +108,11 @@ jobs:
           version="${GITHUB_REF_NAME#internal-workflow-v}"
           grep -q "<Version>$version</Version>" Directory.Build.props
           (cd setup && sha256sum *.exe | tee SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" setup/* --verify-tag --title "نظام المعاملات والمهام الداخلي $version" --notes-file docs/release-notes.md
+          title="نظام المعاملات والمهام الداخلي $version"
+          # The tag may have been made on GitHub together with an empty release.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" setup/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file docs/release-notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" setup/* --verify-tag --title "$title" --notes-file docs/release-notes.md
+          fi
