@@ -124,6 +124,11 @@ public class FileTests(ServerFixture f) : IClassFixture<ServerFixture>
         await Refused("run.pdf", "MZ program", "content_mismatch");
         await Refused("fake.docx", "not a zip", "content_mismatch");
         await Refused("a.txt", "a VIRUS here", "infected");
+        // A scanner that fails is not a virus: accepted by default, refused when scanning is mandatory.
+        await ops.UploadFileAsync(t, f.TempFile("scanner-down.txt", "BROKEN"));
+        await f.Admin.PutAsync("admin/settings", new Dictionary<string, string> { ["files.scanMode"] = "required" });
+        try { await Refused("b.txt", "BROKEN", "scanner_unavailable"); }
+        finally { await f.Admin.PutAsync("admin/settings", new Dictionary<string, string> { ["files.scanMode"] = "auto" }); }
         await Refused("..\\..\\evil.txt", "x", "invalid_name");
         await Refused("a/b.txt", "x", "invalid_name");
         await Refused("cod\u202Efdp.txt", "x", "invalid_name");

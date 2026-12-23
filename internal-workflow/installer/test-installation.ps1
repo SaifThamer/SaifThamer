@@ -69,6 +69,10 @@ $null = Api POST 'transactions' @{ id = $transaction; title = 'خارطة الق
 $bytes = [Text.Encoding]::UTF8.GetBytes('محتوى الاختبار')
 $null = Invoke-RestMethod -Method Post -SkipCertificateCheck -Uri "$url/transactions/$transaction/files?fileId=$file&name=test.txt" -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/octet-stream' -Body $bytes
 Check 'file is stored' (@(Api GET "transactions/$transaction/files").Count -ge 1)
+# The harmless EICAR sample, built in pieces so that this script is not itself reported.
+$eicar = [Text.Encoding]::ASCII.GetBytes('X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')
+try { $null = Invoke-RestMethod -Method Post -SkipCertificateCheck -Uri "$url/transactions/$transaction/files?fileId=$([guid]::NewGuid())&name=eicar.txt" -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/octet-stream' -Body $eicar; Write-Host 'INFO  EICAR sample was accepted: Defender did not scan it' }
+catch { Write-Host "INFO  EICAR sample was refused: $($_.ErrorDetails.Message)" }
 $pdf = Invoke-WebRequest -SkipCertificateCheck -Uri "$url/reports/ByDepartment?format=pdf&arabic=true&offset=180" -Headers @{ Authorization = "Bearer $token" }
 Check 'PDF report' ([Text.Encoding]::ASCII.GetString($pdf.Content[0..3]) -eq '%PDF')
 $config = Get-Content "$data\server.json" -Raw | ConvertFrom-Json

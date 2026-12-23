@@ -50,10 +50,14 @@ public sealed class ServerFixture : IAsyncLifetime
         Options = ServerOptions.Load(Folder);
         Options.DiscoveryPort = FreePort(SocketType.Dgram);
         Options.LoginAttemptsPerMinute = LoginLimit;
-        // Stands in for Defender: "infected" when the file contains the word VIRUS.
-        var scanner = Path.Combine(Folder, "scan.sh");
-        await File.WriteAllTextAsync(scanner, "#!/bin/sh\ngrep -q VIRUS \"$1\" && exit 2\nexit 0\n");
-        if (!OperatingSystem.IsWindows()) { File.SetUnixFileMode(scanner, UnixFileMode.UserRead | UnixFileMode.UserExecute); (Options.ScannerCommand, Options.ScannerArguments) = (scanner, "\"{file}\""); }
+        // Stands in for Defender: 2 for a file with the word VIRUS, and also 2 with Defender's message when the scanner itself fails.
+        var windows = OperatingSystem.IsWindows();
+        var scanner = Path.Combine(Folder, windows ? "scan.cmd" : "scan.sh");
+        await File.WriteAllTextAsync(scanner, windows
+            ? "@echo off\r\nfindstr BROKEN \"%~1\" >nul && (echo CmdTool: Failed with hr = 0x80070422& exit 2)\r\nfindstr VIRUS \"%~1\" >nul && exit 2\r\nexit 0\r\n"
+            : "#!/bin/sh\ngrep -q BROKEN \"$1\" && echo 'CmdTool: Failed with hr = 0x80070422' && exit 2\ngrep -q VIRUS \"$1\" && exit 2\nexit 0\n");
+        if (!windows) File.SetUnixFileMode(scanner, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        (Options.ScannerCommand, Options.ScannerArguments) = (scanner, "\"{file}\"");
         Trust = TrustInfo.FromFile(Options.TrustPath)!;
         await StartAsync();
         Admin = await LoginAsync("admin", AdminPassword);

@@ -95,14 +95,17 @@ public sealed class CommandScanner(string? command, string? arguments, int infec
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromMinutes(5));
-            using var p = Process.Start(new ProcessStartInfo(_command!, _arguments.Replace("{file}", path)) { UseShellExecute = false, CreateNoWindow = true })!;
+            using var p = Process.Start(new ProcessStartInfo(_command!, _arguments.Replace("{file}", path)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+            var output = p.StandardOutput.ReadToEndAsync(CancellationToken.None);
             try { await p.WaitForExitAsync(timeout.Token); }
             catch (OperationCanceledException) { p.Kill(entireProcessTree: true); ct.ThrowIfCancellationRequested(); return ScanResult.Unavailable; }
             if (p.ExitCode == 0) return ScanResult.Clean;
-            if (p.ExitCode == infectedExitCode) return ScanResult.Infected;
-            log.LogError("Malware scanner ended with unexpected code {Code}", p.ExitCode);
+            var text = await output.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            // Defender answers 2 both for a threat and for its own failure, for example when its service is off.
+            if (p.ExitCode == infectedExitCode && !text.Contains("failed with hr", StringComparison.OrdinalIgnoreCase)) return ScanResult.Infected;
+            log.LogError("Malware scanner ended with code {Code}: {Output}", p.ExitCode, text.Trim());
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { log.LogError(e, "Malware scanner could not be started"); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or TimeoutException) { log.LogError(e, "Malware scanner could not be started"); }
         return ScanResult.Unavailable;
     }
 }
