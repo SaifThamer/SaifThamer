@@ -99,6 +99,7 @@ SignInManager
 Check 'data survived the upgrade' ((Api GET "transactions/$transaction").title -eq 'خارطة القطاع السابع')
 
 Write-Host '--- Restore'
+SignIn
 $null = Api POST 'org/departments' @{ code = 'LATE'; name = 'بعد النسخة'; isActive = $true }
 Stop-Service InternalWorkflowServer
 & $exe restore --data $data --set $backup.path --yes --with-identity
