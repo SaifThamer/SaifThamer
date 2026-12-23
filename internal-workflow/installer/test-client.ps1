@@ -64,6 +64,20 @@ function EnterText([string] $box, [string] $text) {
     }
     throw "FAIL  box '$box' did not appear"
 }
+function DialogPart([string] $id, [string] $type) {
+    $condition = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new($ui::AutomationIdProperty, $id), [Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty, [Windows.Automation.ControlType]::$type))
+    $end = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $end) {
+        $mine = @(Get-Process InternalWorkflow.Client -ErrorAction SilentlyContinue).Id
+        foreach ($window in $ui::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+            if ($window.Current.ProcessId -notin $mine) { continue }
+            $e = $window.FindFirst('Descendants', $condition)
+            if ($e) { return $e }
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    throw "FAIL  the file dialog has no $type $id"
+}
 
 try {
     Start-Process $client
@@ -82,13 +96,14 @@ try {
     Check 'pages open and show the transaction' (-not (Test-Path $errors))
 
     # A picture is chosen through the real Windows file dialog.
-    $picture = "$env:TEMP\iw-picture.png"
+    $picture = "$Screenshots\input-picture.png"
     $image = [Drawing.Bitmap]::new(400, 300); $canvas = [Drawing.Graphics]::FromImage($image)
     $canvas.Clear([Drawing.Color]::Teal); $canvas.FillEllipse([Drawing.Brushes]::Gold, 130, 60, 140, 180); $canvas.Dispose(); $image.Save($picture); $image.Dispose()
     Press 'الإعدادات'
     Press 'تغيير الصورة'
-    Start-Sleep 3
-    [Windows.Forms.SendKeys]::SendWait($picture); [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    # 1148 and 1 are the fixed numbers of the name box and the Open button in the Windows file dialog.
+    (DialogPart '1148' Edit).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($picture)
+    (DialogPart '1' Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = WaitFor 'إزالة الصورة'
     Shot '4-picture'
     Check 'picture is cut, sent and shown' (-not (Test-Path $errors))
