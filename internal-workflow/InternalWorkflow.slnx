@@ -1,4 +1,24 @@
 <Solution>
+  <Folder Name="/docs/">
+    <File Path="README.md" />
+    <File Path="docs/architecture.md" />
+    <File Path="docs/backup-restore.md" />
+    <File Path="docs/client-install.md" />
+    <File Path="docs/database.md" />
+    <File Path="docs/schema.sql" />
+    <File Path="docs/server-install.md" />
+    <File Path="docs/settings.md" />
+    <File Path="docs/test-results.md" />
+    <File Path="docs/user-guide.md" />
+  </Folder>
+  <Folder Name="/installer/">
+    <File Path="installer/build.ps1" />
+    <File Path="installer/client/client.iss" />
+    <File Path="installer/prereq/README.md" />
+    <File Path="installer/server/install-server.ps1" />
+    <File Path="installer/server/server.iss" />
+    <File Path="installer/server/uninstall-server.ps1" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/InternalWorkflow.Application/InternalWorkflow.Application.csproj" />
     <Project Path="src/InternalWorkflow.Client.Core/InternalWorkflow.Client.Core.csproj" />

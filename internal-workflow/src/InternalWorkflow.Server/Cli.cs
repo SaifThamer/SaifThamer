@@ -25,6 +25,7 @@ public static class Cli
           backup                                take a backup now
           verify-backup [--set <folder>]        restore into a scratch database and check every file (default: newest set)
           restore --set <folder> --yes          replace the live data; stop the service first
+                --with-identity                 also take over the server identity, so staff computers trust a replacement server
           publish-update --file <setup.exe> --version x.y.z --key <update-private.pem>
         """;
 
@@ -54,6 +55,7 @@ public static class Cli
                     if (Option(args, "--set") is not { } set || !args.Contains("--yes")) { Console.Error.WriteLine("Give --set <folder> and --yes."); return 2; }
                     Console.WriteLine($"Restored. The previous database is kept as '{await Engine(o).RestoreAsync(set, default)}'.");
                     await using var db = Open(o); await DatabaseSetup.MigrateAsync(db);
+                    if (args.Contains("--with-identity")) { TakeOverIdentity(o, Path.Combine(set, "config")); Console.WriteLine("The certificate and identity of the backed-up server are now in use."); }
                     // Sessions in the backup may belong to people who have left since.
                     await db.Sessions.Where(s => s.RevokedAt == null).ExecuteUpdateAsync(x => x.SetProperty(s => s.RevokedAt, DateTime.UtcNow));
                     return 0;
@@ -67,6 +69,18 @@ public static class Cli
             }
         }
         catch (Exception e) { Console.Error.WriteLine($"ERROR: {e.GetBaseException().Message}"); return 1; }
+    }
+
+    /// <summary>Copies the certificate and server id only. Database password, ports and folders stay those of this installation.</summary>
+    static void TakeOverIdentity(ServerOptions o, string config)
+    {
+        var old = ServerOptions.Load(config);
+        var trust = TrustInfo.FromFile(Path.Combine(config, TrustInfo.FileName)) ?? throw new FileNotFoundException($"{TrustInfo.FileName} is missing from the backup.");
+        var certificate = File.ReadAllBytes(Path.Combine(config, Path.GetFileName(o.CertificatePath)));
+        PrivateFile.Write(o.CertificatePath, certificate);
+        File.WriteAllText(o.TrustPath, (trust with { Host = TrustInfo.FromFile(o.TrustPath)?.Host ?? Environment.MachineName, Port = o.HttpsPort }).ToJson());
+        o.ServerId = old.ServerId;
+        o.Save();
     }
 
     static BackupEngine Engine(ServerOptions o) => new(ServerApp.BackupOptions(o), NullLogger<BackupEngine>.Instance);

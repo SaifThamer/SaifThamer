@@ -214,7 +214,12 @@ public class FileTests(ServerFixture f) : IClassFixture<ServerFixture>
         var later = await ops.NewTransactionAsync("بعد النسخة");
         await f.StopAsync();
         Directory.Delete(f.Options.FilesDir, true);
-        Assert.Equal(0, await Cli("restore", "--set", backup.Path!, "--yes"));
+        // As on a replacement computer: another certificate and server id. Paired clients must still recognise the server.
+        var identity = f.Options.ServerId;
+        File.WriteAllBytes(f.Options.CertificatePath, InternalWorkflow.Server.ServerOptions.CreateCertificate(["replacement"]));
+        f.Options.ServerId = "replacement"; f.Options.Save();
+        Assert.Equal(0, await Cli("restore", "--set", backup.Path!, "--yes", "--with-identity"));
+        Assert.Equal(identity, InternalWorkflow.Server.ServerOptions.Load(f.Folder).ServerId);
         await f.StartAsync();
 
         await ops.GetAsync<CurrentUserDto>("auth/me").FailsAsync("session_ended"); // old sessions are not brought back to life
