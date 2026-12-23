@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/InternalWorkflow.Application/InternalWorkflow.Application.csproj" />
+    <Project Path="src/InternalWorkflow.Client.Core/InternalWorkflow.Client.Core.csproj" />
+    <Project Path="src/InternalWorkflow.Client/InternalWorkflow.Client.csproj" />
+    <Project Path="src/InternalWorkflow.Contracts/InternalWorkflow.Contracts.csproj" />
+    <Project Path="src/InternalWorkflow.Domain/InternalWorkflow.Domain.csproj" />
+    <Project Path="src/InternalWorkflow.Infrastructure/InternalWorkflow.Infrastructure.csproj" />
+    <Project Path="src/InternalWorkflow.Server/InternalWorkflow.Server.csproj" />
+    <Project Path="src/InternalWorkflow.Shared/InternalWorkflow.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InternalWorkflow.Tests/InternalWorkflow.Tests.csproj" />
+  </Folder>
+</Solution>
