@@ -48,7 +48,12 @@ function OpenTab([string] $name) { (WaitFor $name TabItem).GetCurrentPattern([Wi
 function Choose([string] $box, [string] $item) {
     $combo = WaitFor $box ComboBox
     $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    (WaitFor $item ListItem).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    # The open list shows each choice twice to automation, and only the one below the box itself can be selected.
+    $wanted = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new($ui::NameProperty, $item), [Windows.Automation.PropertyCondition]::new($ui::IsSelectionItemPatternAvailableProperty, $true))
+    $end = (Get-Date).AddSeconds(15)
+    do { Start-Sleep -Milliseconds 300; $choice = $combo.FindFirst('Descendants', $wanted) } until ($choice -or (Get-Date) -gt $end)
+    if (-not $choice) { throw "FAIL  '$item' is not offered in '$box'" }
+    $choice.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
 }
 function SignInOnScreen([string] $user, [string] $secret) {
