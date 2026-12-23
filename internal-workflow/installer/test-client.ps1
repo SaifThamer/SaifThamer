@@ -78,7 +78,6 @@ public static class NativeUi {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
     static string Text(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
     static List<IntPtr> Windows(int pid) { var r = new List<IntPtr>(); EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) r.Add(h); return true; }, IntPtr.Zero); return r; }
@@ -88,12 +87,12 @@ public static class NativeUi {
             if (Class(w) != "#32770") continue;
             IntPtr box = IntPtr.Zero, open = IntPtr.Zero;
             foreach (var c in Children(w)) {
-                if (Class(c) == "Edit" && Class(GetParent(c)) == "ComboBox" && Class(GetParent(GetParent(c))) == "ComboBoxEx32") box = c;
+                if (Class(c) == "Edit" && GetDlgCtrlID(c) == 1148) box = c; // the address bar has a similar box
                 if (Class(c) == "Button" && GetDlgCtrlID(c) == 1) open = c;
             }
             if (box == IntPtr.Zero || open == IntPtr.Zero) continue;
             SendMessage(box, 0x000C, IntPtr.Zero, path);      // WM_SETTEXT
-            PostMessage(open, 0x00F5, IntPtr.Zero, IntPtr.Zero); // BM_CLICK
+            PostMessage(w, 0x0111, (IntPtr)1, open);          // WM_COMMAND: the Open button
             return true;
         }
         return false;
@@ -129,8 +128,9 @@ try {
     Press 'الإعدادات'
     Press 'تغيير الصورة'
     $end = (Get-Date).AddSeconds(30)
-    Start-Sleep 2
-    while (-not [NativeUi]::OpenFile((Get-Process InternalWorkflow.Client).Id, $picture)) { if ((Get-Date) -gt $end) { throw 'FAIL  the file dialog did not open' }; Start-Sleep 1 }
+    $answered = $false
+    do { Start-Sleep 2; $open = [NativeUi]::OpenFile((Get-Process InternalWorkflow.Client).Id, $picture); $answered = $answered -or $open } while (($open -or -not $answered) -and (Get-Date) -lt $end)
+    Check 'file dialog opens and accepts a file' ($answered -and -not $open)
     $null = WaitFor 'إزالة الصورة'
     Shot '4-picture'
     Check 'picture is cut, sent and shown' (-not (Test-Path $errors))
