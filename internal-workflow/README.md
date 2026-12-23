@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1
 
 ## التطوير
 
-افتح `InternalWorkflow.slnx` في Visual Studio 2026. لتشغيل الاختبارات تحتاج PostgreSQL محلياً:
+افتح `InternalWorkflow.slnx` في Visual Studio 2026. لتشغيل الاختبارات تحتاج PostgreSQL 15 أو أحدث محلياً:
 
 ```bash
 IW_TEST_PG="Host=127.0.0.1;Username=postgres;Password=..." IW_TEST_PG_BIN="<مجلد bin>" ./run-tests.sh
