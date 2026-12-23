@@ -111,6 +111,7 @@ public sealed class Dialogs : IDialogs
                     input = text; read[f.Key] = () => text.Text; break;
             }
             input.Margin = new(0, 0, 0, 12);
+            System.Windows.Automation.AutomationProperties.SetName(input, f.Label); // for screen readers
             panel.Children.Add(input);
         }
         var problem = new TextBlock { Style = Style("ErrorText"), Visibility = Visibility.Collapsed };

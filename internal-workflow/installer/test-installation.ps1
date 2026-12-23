@@ -86,6 +86,13 @@ Write-Host '--- Restart and backup'
 Restart-Service InternalWorkflowServer
 Start-Sleep 8
 SignIn
+# As after a power cut and a restart of Windows: nothing runs, and starting the server must bring up its database first.
+Stop-Service InternalWorkflowDatabase -Force
+Check 'both services are stopped' (-not (Get-Service InternalWorkflow* | Where-Object Status -ne 'Stopped'))
+Start-Service InternalWorkflowServer
+Start-Sleep 8
+Check 'the server starts its database by itself' (-not (Get-Service InternalWorkflow* | Where-Object Status -ne 'Running'))
+SignIn
 $backup = Api POST 'admin/backups'
 Check "backup by the service account $($backup.error)" $backup.success
 $null = Api POST "admin/backups/$($backup.id)/verify"
@@ -114,11 +121,17 @@ Check 'service can store files after a restore' ((Invoke-WebRequest -Method Post
 
 Write-Host '--- The client on the desktop, and a signed update'
 if (-not $UpdateSetup) { throw 'Give -UpdateSetup and -UpdateVersion: a client installer newer than the installed one.' }
+# A second department with an employee, who answers over the network while the first person watches the screen.
+SignIn
+$null = Api POST 'org/departments' @{ code = 'GIS'; name = 'نظم المعلومات'; isActive = $true }
+$null = Api POST 'users' @{ userName = 'colleague'; fullName = 'سارة كريم'; departmentId = (Api GET 'org' | Where-Object code -eq 'GIS').id; isActive = $true; roleIds = @((Api GET 'roles' | Where-Object name -eq 'Employee').id); password = $password }
+SignIn 'colleague'
+$null = Api POST 'auth/password' @{ currentPassword = $password; newPassword = "New$password" }
 $publish = {
     & $exe publish-update --data $data --file $UpdateSetup --version $UpdateVersion --key "$data\update-private.pem"
     Check 'publish-update' ($LASTEXITCODE -eq 0)
 }
-& "$PSScriptRoot\test-client.ps1" -User 'manager' -Password "New$password" -Screenshots $Screenshots -PublishUpdate $publish -UpdatedVersion $UpdateVersion -TransactionTitle 'خارطة القطاع السابع'
+& "$PSScriptRoot\test-client.ps1" -User 'manager' -Password "New$password" -AdminPassword $password -Screenshots $Screenshots -PublishUpdate $publish -UpdatedVersion $UpdateVersion -TransactionTitle 'خارطة القطاع السابع'
 
 Write-Host '--- Uninstall'
 Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait

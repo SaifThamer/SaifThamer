@@ -92,14 +92,14 @@
     <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource PrimarySoft}" /></Trigger></Style.Triggers>
   </Style>
   <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
-    <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="{StaticResource MutedInk}" /><Setter Property="Padding" Value="0" /><Setter Property="Width" Value="34" />
+    <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="{StaticResource MutedInk}" /><Setter Property="Padding" Value="0" /><Setter Property="Width" Value="34" />
     <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource Hover}" /></Trigger></Style.Triggers>
   </Style>
   <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}" />
 
   <!-- inputs -->
   <Style TargetType="TextBox">
-    <Setter Property="MinHeight" Value="34" /><Setter Property="Padding" Value="8,5" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="Background" Value="{StaticResource Surface}" /><Setter Property="Foreground" Value="{StaticResource Ink}" /><Setter Property="BorderBrush" Value="{StaticResource FieldLine}" />
+    <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" /><Setter Property="MinHeight" Value="34" /><Setter Property="Padding" Value="8,5" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="Background" Value="{StaticResource Surface}" /><Setter Property="Foreground" Value="{StaticResource Ink}" /><Setter Property="BorderBrush" Value="{StaticResource FieldLine}" />
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
       <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4">
         <Grid><TextBlock x:Name="hint" Text="{TemplateBinding Tag}" Visibility="Collapsed" Foreground="{StaticResource MutedInk}" Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis" /><ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" Focusable="False" /></Grid>
