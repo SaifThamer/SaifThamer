@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<UserPhoto> UserPhotos => Set<UserPhoto>();
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<PermissionOverride> PermissionOverrides => Set<PermissionOverride>();
@@ -81,6 +82,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         m.Entity<Role>(e => { e.Property(x => x.Name).HasMaxLength(100); e.Property(x => x.NameAr).HasMaxLength(100); e.HasIndex(x => x.Name).IsUnique(); e.HasMany(x => x.Permissions).WithOne().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade); });
         m.Entity<Permission>(e => { e.HasKey(x => x.Code); e.Property(x => x.Code).HasMaxLength(60); e.HasData(Shared.Permissions.All.Select(c => new Permission { Code = c })); });
         m.Entity<RolePermission>(e => { e.HasKey(x => new { x.RoleId, x.PermissionCode }); e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionCode); });
+        m.Entity<UserPhoto>(e => { e.HasKey(x => x.UserId); e.HasOne<User>().WithOne().HasForeignKey<UserPhoto>(x => x.UserId).OnDelete(DeleteBehavior.Cascade); });
         m.Entity<UserRole>(e => { e.HasKey(x => new { x.UserId, x.RoleId }); e.HasOne(x => x.Role).WithMany().HasForeignKey(x => x.RoleId).OnDelete(keep); });
         m.Entity<PermissionOverride>(e =>
         {

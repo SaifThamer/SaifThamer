@@ -26,7 +26,9 @@ public record SaveDepartment(string Code, string Name, string? NameEn, Guid? Man
 public record SaveSection(Guid DepartmentId, string Name, string? NameEn, Guid? ManagerId, bool IsActive = true);
 public record SaveRoom(Guid DepartmentId, Guid? SectionId, string Name, bool IsActive = true);
 
-public record ContactDto(Guid Id, string FullName, string? JobTitle, string? Phone, Guid? DepartmentId, string? DepartmentName, Guid? SectionId, string? SectionName, bool IsOnline);
+public record ContactDto(Guid Id, string FullName, string? JobTitle, string? Phone, Guid? DepartmentId, string? DepartmentName, Guid? SectionId, string? SectionName, bool IsOnline, byte[]? Photo = null);
+/// <param name="Data">A JPEG of at most <see cref="MaxBytes"/>, or null to remove the picture.</param>
+public record SavePhoto(byte[]? Data) { public const int MaxBytes = 64 * 1024; }
 public record UserDto(Guid Id, string UserName, string FullName, string? JobTitle, string? Phone, Guid? DepartmentId, string? DepartmentName,
     Guid? SectionId, string? SectionName, bool IsActive, bool IsLocked, DateTime? LastLoginAt, IReadOnlyList<Ref> Roles);
 public record SaveUser(string UserName, string FullName, string? JobTitle, string? Phone, Guid? DepartmentId, Guid? SectionId, bool IsActive,

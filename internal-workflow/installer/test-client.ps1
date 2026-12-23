@@ -50,7 +50,7 @@ function Press([string] $name) {
     }
     throw "FAIL  button '$name' did not appear"
 }
-function Type([string] $box, [string] $text) {
+function EnterText([string] $box, [string] $text) {
     $end = (Get-Date).AddSeconds(30)
     $condition = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new($ui::NameProperty, $box), [Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty, [Windows.Automation.ControlType]::Edit))
     while ((Get-Date) -lt $end) {
@@ -67,8 +67,8 @@ function Type([string] $box, [string] $text) {
 
 try {
     Start-Process $client
-    Type 'اسم المستخدم' $User
-    Type 'كلمة المرور' $Password
+    EnterText 'اسم المستخدم' $User
+    EnterText 'كلمة المرور' $Password
     Shot '1-login'
     Press 'تسجيل الدخول'
     $null = WaitFor 'لوحة التحكم'
@@ -81,18 +81,29 @@ try {
     Shot '3-transactions'
     Check 'pages open and show the transaction' (-not (Test-Path $errors))
 
-    & $PublishUpdate
+    # A picture is chosen through the real Windows file dialog.
+    $picture = "$env:TEMP\iw-picture.png"
+    $image = [Drawing.Bitmap]::new(400, 300); $canvas = [Drawing.Graphics]::FromImage($image)
+    $canvas.Clear([Drawing.Color]::Teal); $canvas.FillEllipse([Drawing.Brushes]::Gold, 130, 60, 140, 180); $canvas.Dispose(); $image.Save($picture); $image.Dispose()
     Press 'الإعدادات'
+    Press 'تغيير الصورة'
+    Start-Sleep 3
+    [Windows.Forms.SendKeys]::SendWait($picture); [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    $null = WaitFor 'إزالة الصورة'
+    Shot '4-picture'
+    Check 'picture is cut, sent and shown' (-not (Test-Path $errors))
+
+    & $PublishUpdate
     Press 'البحث عن تحديث'
     $null = WaitFor "يتوفر الإصدار $UpdatedVersion. سيُغلق البرنامج ويبدأ التثبيت. هل تريد التحديث الآن؟"
-    Shot '4-update'
+    Shot '5-update'
     $old = (Get-Process InternalWorkflow.Client).Id
     Press 'نعم'
     $end = (Get-Date).AddMinutes(3)
     do { Start-Sleep 2; $now = Get-Process InternalWorkflow.Client -ErrorAction SilentlyContinue } until (($now -and $now.Id -notcontains $old) -or (Get-Date) -gt $end)
     Check 'client reopened after the update' ([bool]$now)
     $null = WaitFor "v$UpdatedVersion"
-    Shot '5-updated'
+    Shot '6-updated'
     Check "installed client is now $UpdatedVersion" ((Get-Item $client).VersionInfo.ProductVersion -eq $UpdatedVersion)
     Check 'client recorded no errors' (-not (Test-Path $errors))
 }

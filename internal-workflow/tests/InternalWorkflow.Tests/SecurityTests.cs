@@ -39,6 +39,22 @@ public class SecurityTests(ServerFixture f) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public async Task People_set_only_their_own_small_jpeg_picture()
+    {
+        var me = await f.LoginAsync("fin.employee"); var other = await f.LoginAsync("gis.employee");
+        async Task<byte[]?> Seen(string user) => (await other.GetAsync<List<ContactDto>>("directory")).Single(c => c.Id == f.User[user]).Photo;
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2];
+        await me.PutAsync("auth/photo", new SavePhoto(jpeg));
+        Assert.Equal(jpeg, await Seen("fin.employee")); Assert.Null(await Seen("gis.employee"));
+        await me.PutAsync("auth/photo", new SavePhoto([.. jpeg, 3]));
+        Assert.Equal(7, (await Seen("fin.employee"))!.Length);
+        await me.PutAsync("auth/photo", new SavePhoto("<html>"u8.ToArray())).FailsAsync("bad_photo");
+        await me.PutAsync("auth/photo", new SavePhoto([.. jpeg, .. new byte[SavePhoto.MaxBytes]])).FailsAsync("bad_photo");
+        await me.PutAsync("auth/photo", new SavePhoto(null));
+        Assert.Null(await Seen("fin.employee"));
+    }
+
+    [Fact]
     public async Task Repeated_wrong_passwords_lock_the_account_even_in_parallel()
     {
         var id = await f.CreateUserAsync("lock.me", f.Dept["FIN"], f.Role["Employee"].Id);

@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:InternalWorkflow.Client" xmlns:c="clr-namespace:InternalWorkflow.Contracts;assembly=InternalWorkflow.Contracts" xmlns:sh="clr-namespace:InternalWorkflow.Shared;assembly=InternalWorkflow.Shared">
   <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/InternalWorkflow.Client;component/Theme.xaml" /></ResourceDictionary.MergedDictionaries>
 
+  <!-- Left-to-right, because a mirrored layout would also mirror the face. -->
+  <DataTemplate x:Key="Avatar"><Viewbox FlowDirection="LeftToRight"><Grid Width="40" Height="40"><Ellipse Fill="{StaticResource PrimarySoft}" /><TextBlock Text="{Binding FullName, Converter={StaticResource Initial}}" Foreground="{StaticResource PrimaryDark}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <Ellipse Visibility="{Binding Photo, Converter={StaticResource Show}}"><Ellipse.Fill><ImageBrush ImageSource="{Binding Photo, Converter={StaticResource Photo}}" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse></Grid></Viewbox></DataTemplate>
   <DataTemplate x:Key="Chip"><Border CornerRadius="10" Padding="9,2" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{Binding Converter={StaticResource Tone}}"><TextBlock Text="{Binding Converter={StaticResource Text}}" Foreground="{Binding Converter={StaticResource Tone}, ConverterParameter=fg}" FontSize="12" /></Border></DataTemplate>
 
   <DataTemplate DataType="{x:Type c:TaskDto}">

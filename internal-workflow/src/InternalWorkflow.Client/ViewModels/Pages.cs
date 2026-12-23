@@ -261,7 +261,19 @@ public sealed partial class SettingsPage : Page
     public string Fingerprint => string.Join(" ", Api.Trust.Fingerprint.Chunk(4).Select(c => new string(c)));
     public SettingsPage(Shell shell) : base(shell) => Language = Languages[L.Arabic ? 0 : 1];
     partial void OnLanguageChanged(Option oldValue, Option newValue) { if (oldValue is not null && newValue is not null) App.Instance.SetLanguage((string)newValue.Value!); }
-    protected override Task FetchAsync() => Task.CompletedTask;
+    [ObservableProperty] public partial ContactDto? Me { get; set; }
+    protected override async Task FetchAsync() { await S.LoadDirectoryAsync(); Me = S.Contacts.FirstOrDefault(c => c.Id == S.User.Id); }
+    [RelayCommand]
+    async Task ChangePhoto()
+    {
+        if (Dialogs.PickFiles(false, "*.jpg;*.jpeg;*.png;*.bmp") is not [var path]) return;
+        byte[] data;
+        try { data = PhotoConverter.Prepare(path); }
+        catch (Exception e) when (e is NotSupportedException or IOException or UnauthorizedAccessException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { Dialogs.Error(L.T("e.bad_photo")); return; }
+        await SavePhotoAsync(data);
+    }
+    [RelayCommand] Task RemovePhoto() => SavePhotoAsync(null);
+    async Task SavePhotoAsync(byte[]? data) { if (await Shell.RunAsync(() => Api.PutAsync("auth/photo", new SavePhoto(data)))) await LoadAsync(); }
     [RelayCommand] void ChangePassword() { if (LoginViewModel.ChangePassword(Dialogs, S)) Shell.Toast(L.T("saved")); }
     [RelayCommand] Task CheckUpdate() => App.Instance.OfferUpdateAsync(Shell, explicitly: true);
 }

@@ -49,6 +49,7 @@ public interface IAppDb
     DbSet<User> Users { get; }
     DbSet<Role> Roles { get; }
     DbSet<UserRole> UserRoles { get; }
+    DbSet<UserPhoto> UserPhotos { get; }
     DbSet<Permission> Permissions { get; }
     DbSet<RolePermission> RolePermissions { get; }
     DbSet<PermissionOverride> PermissionOverrides { get; }

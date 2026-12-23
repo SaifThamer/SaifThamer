@@ -38,7 +38,7 @@ public interface IDialogs
     /// <summary>Shows a form. It closes only after <paramref name="submit"/> succeeds, so nothing typed is lost when the server is away.</summary>
     bool Form(string title, IReadOnlyList<Field> fields, Func<FormValues, Task> submit, string? okText = null, bool danger = false);
     bool Compose(ComposeViewModel model);
-    string[] PickFiles(bool multiple);
+    string[] PickFiles(bool multiple, string? pattern = null);
     string? SaveFile(string name);
 }
 
@@ -145,7 +145,7 @@ public sealed class Dialogs : IDialogs
         return w.ShowDialog() == true;
     }
 
-    public string[] PickFiles(bool multiple) { var d = new OpenFileDialog { Multiselect = multiple }; return d.ShowDialog(Owner) == true ? d.FileNames : []; }
+    public string[] PickFiles(bool multiple, string? pattern = null) { var d = new OpenFileDialog { Multiselect = multiple, Filter = pattern is null ? "" : $"{pattern}|{pattern}" }; return d.ShowDialog(Owner) == true ? d.FileNames : []; }
     public string? SaveFile(string name)
     {
         var d = new SaveFileDialog { FileName = name, Filter = $"*{System.IO.Path.GetExtension(name)}|*{System.IO.Path.GetExtension(name)}|*.*|*.*" };

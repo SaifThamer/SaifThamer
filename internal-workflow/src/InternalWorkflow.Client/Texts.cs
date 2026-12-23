@@ -401,6 +401,8 @@ public static class L
         st.backup.secondPath|مجلد نسخة ثانية على وحدة خارجية (اختياري)|Second copy on an external drive (optional)
         se.language|لغة الواجهة|Interface language
         se.account|الحساب|Account
+        se.photo|تغيير الصورة|Change picture
+        se.photo.remove|إزالة الصورة|Remove picture
         se.connection|الاتصال بالخادم|Server connection
         se.version|إصدار البرنامج|Program version
         se.update|البحث عن تحديث|Check for updates
@@ -442,6 +444,7 @@ public static class L
         e.file_exists|يوجد ملف بهذا الاسم.|A file with this name exists.
         e.file_too_large|الملف أكبر من الحد المسموح.|The file is too large.
         e.file_empty|الملف فارغ.|The file is empty.
+        e.bad_photo|تعذّر استخدام هذه الصورة. اختر صورة JPG أو PNG أخرى.|This picture cannot be used. Choose another JPG or PNG.
         e.type_not_allowed|هذا النوع من الملفات غير مسموح.|This file type is not allowed.
         e.content_mismatch|محتوى الملف لا يطابق نوعه.|The content does not match the file type.
         e.infected|رفض برنامج الحماية هذا الملف.|The malware scanner rejected this file.

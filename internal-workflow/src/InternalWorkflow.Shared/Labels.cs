@@ -19,7 +19,7 @@ public static class Labels
 
     static readonly Dictionary<string, (string Ar, string En)> Actions = new()
     {
-        ["auth.login"] = ("تسجيل الدخول", "Signed in"), ["auth.logout"] = ("تسجيل الخروج", "Signed out"), ["auth.password.change"] = ("تغيير كلمة المرور", "Changed password"),
+        ["auth.login"] = ("تسجيل الدخول", "Signed in"), ["user.photo"] = ("تغيير الصورة الشخصية", "Picture changed"), ["auth.logout"] = ("تسجيل الخروج", "Signed out"), ["auth.password.change"] = ("تغيير كلمة المرور", "Changed password"),
         ["transaction.create"] = ("إنشاء المعاملة", "Created"), ["transaction.issue"] = ("إصدار المسودة", "Issued draft"), ["transaction.edit"] = ("تعديل البيانات", "Edited"), ["transaction.send"] = ("إرسال مهام", "Sent tasks"),
         ["transaction.close"] = ("إغلاق المعاملة", "Closed"), ["transaction.cancel"] = ("إلغاء المعاملة", "Cancelled"), ["transaction.reopen"] = ("إعادة فتح المعاملة", "Reopened"), ["transaction.delete"] = ("حذف المعاملة", "Deleted"),
         ["transaction.participant.add"] = ("إضافة مشارك", "Added participant"), ["transaction.participant.remove"] = ("إزالة مشارك", "Removed participant"), ["note.add"] = ("إضافة ملاحظة", "Added note"),

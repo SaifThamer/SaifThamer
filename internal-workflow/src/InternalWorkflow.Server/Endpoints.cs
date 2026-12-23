@@ -21,6 +21,7 @@ public static class Endpoints
         api.MapPost("/auth/logout", (AuthService s) => s.LogoutAsync());
         api.MapGet("/auth/me", (AuthService s, IActorAccessor a) => s.DescribeAsync(a.Current.Id));
         api.MapPost("/auth/password", (ChangePasswordRequest r, AuthService s) => s.ChangePasswordAsync(r));
+        api.MapPut("/auth/photo", (SavePhoto r, UserService s) => s.SavePhotoAsync(r));
 
         // --- organisation and users ---
         api.MapGet("/org", (OrganizationService s) => s.TreeAsync());

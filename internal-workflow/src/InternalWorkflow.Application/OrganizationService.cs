@@ -82,8 +82,25 @@ public sealed class UserService(IAppDb db, UnitOfWork uow, IActorAccessor actor,
     {
         var online = realtime.OnlineUsers;
         var users = await db.Users.AsNoTracking().Where(u => u.IsActive).OrderBy(u => u.FullName)
-            .Select(u => new { u.Id, u.FullName, u.JobTitle, u.Phone, u.DepartmentId, Dept = u.Department!.Name, u.SectionId, Sect = u.Section!.Name }).ToListAsync();
-        return users.Select(u => new ContactDto(u.Id, u.FullName, u.JobTitle, u.Phone, u.DepartmentId, u.Dept, u.SectionId, u.Sect, online.Contains(u.Id))).ToList();
+            .Select(u => new { u.Id, u.FullName, u.JobTitle, u.Phone, u.DepartmentId, Dept = u.Department!.Name, u.SectionId, Sect = u.Section!.Name, Photo = db.UserPhotos.Where(p => p.UserId == u.Id).Select(p => p.Data).FirstOrDefault() }).ToListAsync();
+        return users.Select(u => new ContactDto(u.Id, u.FullName, u.JobTitle, u.Phone, u.DepartmentId, u.Dept, u.SectionId, u.Sect, online.Contains(u.Id), u.Photo)).ToList();
+    }
+
+    /// <summary>People change only their own picture. The programs of the others decode it, so only a small JPEG is accepted.</summary>
+    public async Task SavePhotoAsync(SavePhoto r)
+    {
+        var id = actor.Current.Id;
+        if (r.Data is { } d && (d.Length is < 4 or > SavePhoto.MaxBytes || !d.AsSpan(0, 3).SequenceEqual((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])))
+            throw AppException.Invalid("bad_photo", "The picture must be a JPEG of at most 64 KB.");
+        var photo = await db.UserPhotos.FindAsync(id);
+        await uow.RunAsync(null, () =>
+        {
+            if (r.Data is null) { if (photo is not null) db.UserPhotos.Remove(photo); }
+            else if (photo is null) db.UserPhotos.Add(new UserPhoto { UserId = id, Data = r.Data });
+            else photo.Data = r.Data;
+            uow.Audit("user.photo");
+            return Task.CompletedTask;
+        });
     }
 
     public async Task<IReadOnlyList<UserDto>> ListAsync()

@@ -1123,6 +1123,20 @@ namespace InternalWorkflow.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("InternalWorkflow.Domain.UserPhoto", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserPhotos");
+                });
+
             modelBuilder.Entity("InternalWorkflow.Domain.UserRole", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1713,6 +1727,15 @@ namespace InternalWorkflow.Infrastructure.Migrations
                     b.Navigation("Department");
 
                     b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("InternalWorkflow.Domain.UserPhoto", b =>
+                {
+                    b.HasOne("InternalWorkflow.Domain.User", null)
+                        .WithOne()
+                        .HasForeignKey("InternalWorkflow.Domain.UserPhoto", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("InternalWorkflow.Domain.UserRole", b =>

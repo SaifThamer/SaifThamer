@@ -1,6 +1,6 @@
 # قاعدة البيانات
 
-PostgreSQL، ‏32 جدولاً (منها جدول ترحيلات EF Core). التعريف الكامل بالفهارس والقيود والمشغّلات في [schema.sql](schema.sql)، وتُنشأ وتُحدَّث تلقائياً من ترحيلات `InternalWorkflow.Infrastructure`.
+PostgreSQL، ‏33 جدولاً (منها جدول ترحيلات EF Core). التعريف الكامل بالفهارس والقيود والمشغّلات في [schema.sql](schema.sql)، وتُنشأ وتُحدَّث تلقائياً من ترحيلات `InternalWorkflow.Infrastructure`.
 
 ```mermaid
 erDiagram
@@ -9,6 +9,7 @@ erDiagram
   Departments ||--o{ Users : ""
   Sections |o--o{ Users : ""
   Users ||--o{ UserRoles : ""
+  Users ||--o| UserPhotos : ""
   Roles ||--o{ UserRoles : ""
   Roles ||--o{ RolePermissions : ""
   Permissions ||--o{ RolePermissions : ""
@@ -39,7 +40,7 @@ erDiagram
 | المجموعة | الجداول |
 |---|---|
 | الهيكل | `Departments`، `Sections`، `Rooms` |
-| المستخدمون والصلاحيات | `Users`، `Roles`، `UserRoles`، `Permissions`، `RolePermissions`، `PermissionOverrides`، `Sessions` |
+| المستخدمون والصلاحيات | `Users`، `Roles`، `UserRoles`، `UserPhotos`، `Permissions`، `RolePermissions`، `PermissionOverrides`، `Sessions` |
 | المعاملات | `Transactions`، `TransactionParticipants`، `TransactionNotes`، `NumberSequences` |
 | مسار العمل | `Tasks`، `TaskAssignments`، `WorkflowTemplates`، `WorkflowSteps` |
 | الملفات | `TransactionFolders`، `TransactionFiles`، `FileVersions`، `FileGrants`، `FileLocks` |

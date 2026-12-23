@@ -60,6 +60,13 @@ public class User
     public List<UserRole> Roles { get; set; } = [];
 }
 
+/// <summary>A small JPEG. Kept apart from the user, so that reading a user does not read the picture.</summary>
+public class UserPhoto
+{
+    public Guid UserId { get; set; }
+    public byte[] Data { get; set; } = [];
+}
+
 public class Role
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

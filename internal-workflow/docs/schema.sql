@@ -429,6 +429,15 @@ CREATE TABLE public."Transactions" (
 );
 
 --
+-- Name: UserPhotos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."UserPhotos" (
+    "UserId" uuid NOT NULL,
+    "Data" bytea NOT NULL
+);
+
+--
 -- Name: UserRoles; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -684,6 +693,13 @@ ALTER TABLE ONLY public."TransactionParticipants"
 
 ALTER TABLE ONLY public."Transactions"
     ADD CONSTRAINT "PK_Transactions" PRIMARY KEY ("Id");
+
+--
+-- Name: UserPhotos PK_UserPhotos; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."UserPhotos"
+    ADD CONSTRAINT "PK_UserPhotos" PRIMARY KEY ("UserId");
 
 --
 -- Name: UserRoles PK_UserRoles; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1566,6 +1582,13 @@ ALTER TABLE ONLY public."Transactions"
 
 ALTER TABLE ONLY public."Transactions"
     ADD CONSTRAINT "FK_Transactions_Users_CreatedById" FOREIGN KEY ("CreatedById") REFERENCES public."Users"("Id") ON DELETE RESTRICT;
+
+--
+-- Name: UserPhotos FK_UserPhotos_Users_UserId; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."UserPhotos"
+    ADD CONSTRAINT "FK_UserPhotos_Users_UserId" FOREIGN KEY ("UserId") REFERENCES public."Users"("Id") ON DELETE CASCADE;
 
 --
 -- Name: UserRoles FK_UserRoles_Roles_RoleId; Type: FK CONSTRAINT; Schema: public; Owner: -

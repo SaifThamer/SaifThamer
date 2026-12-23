@@ -15,7 +15,7 @@
   <SolidColorBrush x:Key="BadFill" Color="#FBE5E4" /><SolidColorBrush x:Key="BadInk" Color="#A12622" />
   <SolidColorBrush x:Key="QuietFill" Color="#EAEEF2" /><SolidColorBrush x:Key="QuietInk" Color="#4B5A69" />
 
-  <l:TextConverter x:Key="Text" /><l:ToneConverter x:Key="Tone" /><l:ShowConverter x:Key="Show" /><l:TaskActionsConverter x:Key="TaskActions" /><l:ToneNameConverter x:Key="ToneName" /><l:LengthConverter x:Key="Length" />
+  <l:TextConverter x:Key="Text" /><l:PhotoConverter x:Key="Photo" /><l:InitialConverter x:Key="Initial" /><l:ToneConverter x:Key="Tone" /><l:ShowConverter x:Key="Show" /><l:TaskActionsConverter x:Key="TaskActions" /><l:ToneNameConverter x:Key="ToneName" /><l:LengthConverter x:Key="Length" />
 
   <!-- Line icons on a 24 x 24 grid. Drawn here so the program needs no icon font. -->
   <Geometry x:Key="I.dashboard">M4,4 H10 V11 H4 Z M14,4 H20 V8 H14 Z M14,12 H20 V20 H14 Z M4,15 H10 V20 H4 Z</Geometry>

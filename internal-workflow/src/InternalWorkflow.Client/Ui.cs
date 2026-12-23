@@ -2,11 +2,13 @@ using System.Collections;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using InternalWorkflow.Contracts;
 using InternalWorkflow.Shared;
 
@@ -42,6 +44,47 @@ public sealed class TextConverter : IValueConverter
         "notification" => L.T("n." + value),
         _ => Format.Value(value)
     };
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
+}
+
+/// <summary>Pictures come from other people, so an unreadable one simply shows nothing.</summary>
+public sealed class PhotoConverter : IValueConverter
+{
+    public object? Convert(object? value, Type t, object? parameter, CultureInfo c)
+    {
+        if (value is not byte[] { Length: > 0 } data) return null;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 160; image.StreamSource = new MemoryStream(data); image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception e) when (e is NotSupportedException or IOException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { return null; }
+    }
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
+
+    /// <summary>Cuts a square from the middle, turns it the way the camera was held and shrinks it to a small JPEG without the camera's data (place, time).</summary>
+    public static byte[] Prepare(string path)
+    {
+        using var file = File.OpenRead(path);
+        var frame = BitmapFrame.Create(file, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
+        ushort turn = 0;
+        try { turn = (frame.Metadata as BitmapMetadata)?.GetQuery("/app1/ifd/{ushort=274}") as ushort? ?? 0; } catch (Exception e) when (e is NotSupportedException or ArgumentException or InvalidOperationException) { }
+        var side = Math.Min(frame.PixelWidth, frame.PixelHeight);
+        BitmapSource image = new CroppedBitmap(frame, new((frame.PixelWidth - side) / 2, (frame.PixelHeight - side) / 2, side, side));
+        var change = new TransformGroup { Children = { new ScaleTransform(160.0 / side, 160.0 / side), new RotateTransform(turn switch { 3 => 180, 6 => 90, 8 => 270, _ => 0 }) } };
+        var encoder = new JpegBitmapEncoder { QualityLevel = 85, Frames = { BitmapFrame.Create(new FormatConvertedBitmap(new TransformedBitmap(image, change), PixelFormats.Bgr24, null, 0)) } };
+        using var result = new MemoryStream();
+        encoder.Save(result);
+        return result.ToArray();
+    }
+}
+
+/// <summary>The first letter of a name, shown while there is no picture.</summary>
+public sealed class InitialConverter : IValueConverter
+{
+    public object Convert(object? value, Type t, object? parameter, CultureInfo c) => value is string { Length: > 0 } s ? StringInfo.GetNextTextElement(s) : "";
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
 }
 
