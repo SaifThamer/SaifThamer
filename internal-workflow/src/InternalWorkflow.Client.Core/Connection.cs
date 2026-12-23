@@ -41,7 +41,9 @@ public static class ServerLocator
     {
         yield return IPAddress.Broadcast;
         yield return IPAddress.Loopback;
-        foreach (var card in NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback))
+        NetworkInterface[] cards;
+        try { cards = NetworkInterface.GetAllNetworkInterfaces(); } catch (NetworkInformationException) { cards = []; /* the general broadcast still goes out */ }
+        foreach (var card in cards.Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback))
             foreach (var a in card.GetIPProperties().UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork))
             {
                 byte[] ip = a.Address.GetAddressBytes(), mask = a.IPv4Mask.GetAddressBytes();

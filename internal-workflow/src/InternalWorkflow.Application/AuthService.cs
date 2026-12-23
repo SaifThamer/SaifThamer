@@ -29,7 +29,7 @@ public sealed class AuthService(IAppDb db, UnitOfWork uow, SettingsService setti
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             // The row lock makes parallel guesses count one by one, so they cannot slip past the lockout.
-            user = await db.Users.FromSqlInterpolated($"SELECT *, xmin FROM \"Users\" WHERE \"NormalizedUserName\" = {name} FOR UPDATE").FirstOrDefaultAsync();
+            user = await db.Users.FromSqlInterpolated($"SELECT *, xmin FROM \"Users\" WHERE \"NormalizedUserName\" = {name} FOR UPDATE").SingleOrDefaultAsync();
             if (user is null)
             {
                 // Spend the same time as for a real account, so response times do not reveal which names exist.

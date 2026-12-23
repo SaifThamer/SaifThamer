@@ -26,7 +26,7 @@ public sealed class ReportService(IAppDb db, UnitOfWork uow, IActorAccessor acce
         var visible = q.Select(t => (Guid?)t.Id);
         string[] noise = ["file.download", "file.open", "file.lock", "file.unlock"];
         var recent = await db.AuditLogs.AsNoTracking().Where(l => l.Success && visible.Contains(l.TransactionId) && !noise.Contains(l.Action)).OrderByDescending(l => l.Id).Take(12)
-            .Join(db.Transactions, l => l.TransactionId, t => t.Id, (l, t) => new { l.Id, l.At, l.UserName, l.Action, t.Number, t.Title }).OrderByDescending(x => x.Id).ToListAsync();
+            .Join(db.Transactions, l => l.TransactionId, t => t.Id, (l, t) => new { l.Id, l.At, UserName = db.Users.Where(u => u.Id == l.UserId).Select(u => u.FullName).FirstOrDefault() ?? l.UserName, l.Action, t.Number, t.Title }).OrderByDescending(x => x.Id).ToListAsync();
         return new(kind, status.Sum(s => s.Count), Of(TransactionStatus.New),
             await q.CountAsync(t => t.Tasks.Any(k => k.ToDepartmentId == dept && k.SentAt != null)), await q.CountAsync(t => t.Tasks.Any(k => k.FromDepartmentId == dept && k.SentAt != null)),
             Of(TransactionStatus.Sent, TransactionStatus.Received, TransactionStatus.InProgress, TransactionStatus.WaitingDepartment, TransactionStatus.NeedsCompletion),
@@ -48,7 +48,7 @@ public sealed class ReportService(IAppDb db, UnitOfWork uow, IActorAccessor acce
         if (Check.Utc(to) is { } t) q = q.Where(l => l.At < t);
         if (!string.IsNullOrWhiteSpace(text)) { var s = $"%{text.Trim()}%"; q = q.Where(l => EF.Functions.ILike(l.Action, s) || EF.Functions.ILike(l.UserName, s) || EF.Functions.ILike(l.Details!, s)); }
         var total = await q.CountAsync();
-        return new(await q.OrderByDescending(l => l.Id).Skip((page - 1) * size).Take(size).Select(l => new AuditDto(l.Id, l.At, l.UserName, l.Action, l.TransactionId,
+        return new(await q.OrderByDescending(l => l.Id).Skip((page - 1) * size).Take(size).Select(l => new AuditDto(l.Id, l.At, db.Users.Where(u => u.Id == l.UserId).Select(u => u.FullName + " (" + u.UserName + ")").FirstOrDefault() ?? l.UserName, l.Action, l.TransactionId,
             db.Transactions.Where(x => x.Id == l.TransactionId).Select(x => x.Number).FirstOrDefault(), l.Machine, l.IpAddress, l.Success, l.Details)).ToListAsync(), total, page, size);
     }
 

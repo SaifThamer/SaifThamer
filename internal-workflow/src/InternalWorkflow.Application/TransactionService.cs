@@ -257,7 +257,7 @@ public sealed class TransactionService(IAppDb db, UnitOfWork uow, IActorAccessor
         string[] hidden = Me.Has(Permissions.AuditView) ? [] : ["file.download", "file.open"];
         var hiddenNames = await db.TransactionFiles.Where(f => f.TransactionId == id && f.IsRestricted && !db.TransactionFiles.VisibleTo(db, Me).Any(v => v.Id == f.Id)).Select(f => f.Name).ToListAsync();
         var rows = await db.AuditLogs.AsNoTracking().Where(l => l.TransactionId == id && l.Success && !hidden.Contains(l.Action)).OrderBy(l => l.Id)
-            .Select(l => new TimelineEntry(l.At, l.UserName, l.Action, l.Details)).ToListAsync();
+            .Select(l => new TimelineEntry(l.At, db.Users.Where(u => u.Id == l.UserId).Select(u => u.FullName).FirstOrDefault() ?? l.UserName, l.Action, l.Details)).ToListAsync();
         return rows.Select(r => r.Action.StartsWith("file.") && hiddenNames.Any(n => r.Details?.Contains(n) == true) ? r with { Details = null } : r).ToList();
     }
 }
