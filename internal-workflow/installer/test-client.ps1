@@ -64,20 +64,47 @@ function EnterText([string] $box, [string] $text) {
     }
     throw "FAIL  box '$box' did not appear"
 }
-function DialogPart([string] $id, [string] $type) {
-    $condition = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new($ui::AutomationIdProperty, $id), [Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty, [Windows.Automation.ControlType]::$type))
-    $end = (Get-Date).AddSeconds(30)
-    while ((Get-Date) -lt $end) {
-        $mine = @(Get-Process InternalWorkflow.Client -ErrorAction SilentlyContinue).Id
-        foreach ($window in $ui::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
-            if ($window.Current.ProcessId -notin $mine) { continue }
-            $e = $window.FindFirst('Descendants', $condition)
-            if ($e) { return $e }
+# The Windows file dialog is not a WPF window, so it is driven with plain window messages, which need no keyboard focus.
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class NativeUi {
+    delegate bool Each(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, Each f, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+    static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+    static string Text(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
+    static List<IntPtr> Windows(int pid) { var r = new List<IntPtr>(); EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) r.Add(h); return true; }, IntPtr.Zero); return r; }
+    static List<IntPtr> Children(IntPtr w) { var r = new List<IntPtr>(); EnumChildWindows(w, (h, l) => { r.Add(h); return true; }, IntPtr.Zero); return r; }
+    public static bool OpenFile(int pid, string path) {
+        foreach (var w in Windows(pid)) {
+            if (Class(w) != "#32770") continue;
+            IntPtr box = IntPtr.Zero, open = IntPtr.Zero;
+            foreach (var c in Children(w)) {
+                if (Class(c) == "Edit" && Class(GetParent(c)) == "ComboBox" && Class(GetParent(GetParent(c))) == "ComboBoxEx32") box = c;
+                if (Class(c) == "Button" && GetDlgCtrlID(c) == 1) open = c;
+            }
+            if (box == IntPtr.Zero || open == IntPtr.Zero) continue;
+            SendMessage(box, 0x000C, IntPtr.Zero, path);      // WM_SETTEXT
+            PostMessage(open, 0x00F5, IntPtr.Zero, IntPtr.Zero); // BM_CLICK
+            return true;
         }
-        Start-Sleep -Milliseconds 300
+        return false;
     }
-    throw "FAIL  the file dialog has no $type $id"
+    public static string Describe(int pid) {
+        var s = new StringBuilder();
+        foreach (var w in Windows(pid)) { s.AppendLine(Class(w) + " '" + Text(w) + "'"); foreach (var c in Children(w)) s.AppendLine("    " + Class(c) + " " + GetDlgCtrlID(c) + " '" + Text(c) + "'"); }
+        return s.ToString();
+    }
 }
+'@
 
 try {
     Start-Process $client
@@ -101,9 +128,9 @@ try {
     $canvas.Clear([Drawing.Color]::Teal); $canvas.FillEllipse([Drawing.Brushes]::Gold, 130, 60, 140, 180); $canvas.Dispose(); $image.Save($picture); $image.Dispose()
     Press 'الإعدادات'
     Press 'تغيير الصورة'
-    # 1148 and 1 are the fixed numbers of the name box and the Open button in the Windows file dialog.
-    (DialogPart '1148' Edit).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($picture)
-    (DialogPart '1' Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $end = (Get-Date).AddSeconds(30)
+    Start-Sleep 2
+    while (-not [NativeUi]::OpenFile((Get-Process InternalWorkflow.Client).Id, $picture)) { if ((Get-Date) -gt $end) { throw 'FAIL  the file dialog did not open' }; Start-Sleep 1 }
     $null = WaitFor 'إزالة الصورة'
     Shot '4-picture'
     Check 'picture is cut, sent and shown' (-not (Test-Path $errors))
@@ -122,5 +149,10 @@ try {
     Check "installed client is now $UpdatedVersion" ((Get-Item $client).VersionInfo.ProductVersion -eq $UpdatedVersion)
     Check 'client recorded no errors' (-not (Test-Path $errors))
 }
-catch { Shot 'failure'; if (Test-Path $errors) { Get-Content $errors | Write-Host }; throw }
+catch {
+    Shot 'failure'
+    Get-Process InternalWorkflow.Client -ErrorAction SilentlyContinue | ForEach-Object { [NativeUi]::Describe($_.Id) } | Write-Host
+    if (Test-Path $errors) { Get-Content $errors | Write-Host }
+    throw
+}
 finally { Get-Process InternalWorkflow.Client -ErrorAction SilentlyContinue | Stop-Process }
