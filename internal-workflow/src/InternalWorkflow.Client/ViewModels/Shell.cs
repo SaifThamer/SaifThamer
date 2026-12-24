@@ -11,8 +11,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace InternalWorkflow.Client;
 
-public sealed partial class NavItem(string key, string icon) : ObservableObject
+public sealed partial class NavItem(string key, string icon, string? group = null) : ObservableObject
 {
+    /// <summary>The heading above the first entry of a group.</summary>
+    public string? Group => group is null ? null : L.T("nav.group." + group);
     public string Key { get; } = key;
     public string Icon { get; } = "I." + icon;
     public string Text => L.T("nav." + Key);
@@ -95,6 +97,8 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
     public ObservableCollection<NavItem> Menu { get; } = [];
     public string UserName => State.User.FullName;
     public string UserDetail => string.Join(" - ", new[] { State.User.JobTitle, State.User.DepartmentName }.Where(x => !string.IsNullOrWhiteSpace(x)));
+    public ContactDto? Me => State.Contacts.FirstOrDefault(c => c.Id == State.User.Id);
+    public void RefreshMe() => OnPropertyChanged(nameof(Me));
     public string ServerName => State.Api.Trust.ServerName;
     public string Heading => L.T(AdminMode ? "app.admin" : "app");
     /// <summary>Raised when the person must sign in again. The text explains why, if it was not their own choice.</summary>
@@ -138,10 +142,11 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
         }
         else
         {
-            Menu.Add(new("dashboard", "dashboard")); Menu.Add(new("mine", "folder")); Menu.Add(new("inbox", "inbox")); Menu.Add(new("outbox", "outbox")); Menu.Add(new("tasks", "tasks"));
-            Menu.Add(new("workspace", "file")); Menu.Add(new("chat", "chat")); Menu.Add(new("notifications", "bell")); Menu.Add(new("search", "search"));
+            Menu.Add(new("dashboard", "dashboard"));
+            Menu.Add(new("mine", "folder", "work")); Menu.Add(new("inbox", "inbox")); Menu.Add(new("outbox", "outbox")); Menu.Add(new("tasks", "tasks")); Menu.Add(new("workspace", "file"));
+            Menu.Add(new("chat", "chat", "people")); Menu.Add(new("notifications", "bell")); Menu.Add(new("contacts", "contacts"));
+            Menu.Add(new("search", "search", "follow"));
             if (State.Has(Permissions.ReportsView)) Menu.Add(new("reports", "chart"));
-            Menu.Add(new("contacts", "contacts"));
             if (State.Has(Permissions.TemplatesManage)) Menu.Add(new("templates", "flow"));
             if (State.Has(Permissions.AuditView)) Menu.Add(new("audit", "history"));
         }
@@ -167,7 +172,7 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
         });
     }
     T Make<T>(params object[] args) where T : Page => ActivatorUtilities.CreateInstance<T>(_services, [this, .. args]);
-    void Show(Page page) { Overlay = null; Current = page; OnPropertyChanged(nameof(CanGoBack)); GoBackCommand.NotifyCanExecuteChanged(); _ = page.LoadAsync(); }
+    void Show(Page page) { Overlay = null; Current = page; OnPropertyChanged(nameof(CanGoBack)); OnPropertyChanged(nameof(Me)); GoBackCommand.NotifyCanExecuteChanged(); _ = page.LoadAsync(); }
     void Push(Page page) { if (Current is not null) _back.Push(Current); Show(page); }
     [RelayCommand(CanExecute = nameof(CanGoBack))] public void GoBack() { if (_back.TryPop(out var p)) Show(p); }
 

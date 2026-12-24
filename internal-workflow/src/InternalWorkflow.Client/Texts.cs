@@ -38,6 +38,10 @@ public static class L
         nav.users|المستخدمون|Users
         nav.roles|الأدوار والصلاحيات|Roles & permissions
         nav.admin|إدارة النظام|Administration
+        nav.menu|طي القائمة أو توسيعها|Collapse or expand the menu
+        nav.group.work|العمل|Work
+        nav.group.people|التواصل|Communication
+        nav.group.follow|المتابعة|Follow-up
         app.running|البرنامج مفتوح بالفعل على هذا الجهاز|The program is already open on this computer
         ok|موافق|OK
         sort|الترتيب|Sort by
@@ -78,6 +82,11 @@ public static class L
         offline.hint|لا يمكن تنفيذ العمليات حتى يعود الاتصال. ما كتبته محفوظ في النافذة.|Actions are paused until the connection is back. What you typed is kept.
         login|تسجيل الدخول|Sign in
         login.subtitle|أدخل بيانات حسابك للمتابعة|Enter your account details to continue
+        login.promise|اعرف أين وصلت كل معاملة، ومن المسؤول عنها، وما المطلوب إنجازه.|Know where every transaction is, who has it, and what must be done.
+        login.step1|إنشاء|Create
+        login.step2|إرسال|Send
+        login.step3|إنجاز|Complete
+        login.step4|قبول وإغلاق|Accept & close
         username|اسم المستخدم|User name
         password|كلمة المرور|Password
         language.switch|English|العربية
@@ -129,6 +138,8 @@ public static class L
         t.movement|تقرير الحركة|Movement report
         t.chat|محادثة المعاملة|Discussion
         t.overdue|متأخرة|Overdue
+        t.now|عند الآن:|Now with:
+        t.started|بدأت المعاملة هنا|Started here
         t.info|البيانات|Details
         t.sendfirst|لم تُرسل أي مهمة بعد. استخدم «إرسال إلى الأقسام» أو طبّق قالباً جاهزاً.|No task has been sent yet. Use "Send to departments" or apply a template.
         f.from|من تاريخ|From
@@ -264,6 +275,7 @@ public static class L
         n.TransactionClosed|أُغلقت معاملة|A transaction was closed
         n.BackupFailed|فشل النسخ الاحتياطي|Backup failed
         d.welcome|مرحباً، {0}|Welcome, {0}
+        d.attention|يحتاج إلى متابعتك|Needs your attention
         d.total|إجمالي المعاملات|All transactions
         d.new|معاملات جديدة|New
         d.incoming|الواردة|Incoming

@@ -21,13 +21,26 @@ public sealed partial class TransactionPage(Shell shell, TransactionTarget targe
     bool _chatOpened;
     public override string Title => Data is null ? "" : $"{Data.Number}  {Data.Title}";
     public ChatPanel Chat { get; } = new(shell);
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(CanSubmitNote))] public partial TransactionDetails? Data { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(CanSubmitNote), nameof(Route), nameof(NowWith))] public partial TransactionDetails? Data { get; set; }
     [ObservableProperty] public partial int Tab { get; set; } = Math.Max(0, Array.IndexOf(Tabs, target.Tab));
     [ObservableProperty] public partial IReadOnlyList<TimelineEntry> Timeline { get; set; } = [];
     [ObservableProperty] public partial string NoteText { get; set; } = "";
     [ObservableProperty] public partial bool HasNoTasks { get; set; }
     public bool CanSubmitNote => Data?.Can.AddNotes == true;
     Guid _noteId = Guid.CreateVersion7();
+
+    // --- where the transaction is ---
+    /// <summary>One stop for the department that started it and one for each stage. Tasks of the same stage run at the same time and share a stop.</summary>
+    public IReadOnlyList<Stop> Route => Data is not { } d ? [] : Stop.Of(d);
+    public string NowWith
+    {
+        get
+        {
+            if (Data is not { } d) return "";
+            var people = d.Tasks.Where(t => Stop.Active(t.Status)).Select(t => t.Status is WorkTaskStatus.Submitted or WorkTaskStatus.Rejected ? t.FromDepartmentName : (t.AssignedToName ?? t.ReceivedByName) is { } person ? $"{t.ToDepartmentName} ({person})" : t.ToDepartmentName).Distinct().ToList();
+            return d.Status is TransactionStatus.Closed or TransactionStatus.Cancelled ? Labels.Of(d.Status, L.Arabic) : people.Count > 0 ? string.Join(L.Arabic ? "، " : ", ", people) : d.DepartmentName;
+        }
+    }
 
     // --- workspace state ---
     WorkspaceDto _space = new([], []);
@@ -314,5 +327,25 @@ public sealed partial class ComposeViewModel : ObservableObject
         try { foreach (var r in Rows) r.Validate(); await _submit(this); Finished?.Invoke(); }
         catch (FormProblem e) { Problem = e.Message; }
         catch (Core.ApiException e) { Problem = L.Error(e); }
+    }
+}
+
+/// <summary>A stop on the way of a transaction through the departments.</summary>
+public sealed record Stop(string Place, string Text, string Tone, bool IsDone, bool IsCurrent, bool IsLast)
+{
+    public string Icon => IsDone ? "I.check" : Tone == "Bad" ? "I.alert" : "I.clock";
+    public static bool Active(WorkTaskStatus s) => s is WorkTaskStatus.Sent or WorkTaskStatus.Received or WorkTaskStatus.InProgress or WorkTaskStatus.Submitted or WorkTaskStatus.Returned or WorkTaskStatus.Rejected;
+    public static IReadOnlyList<Stop> Of(TransactionDetails d)
+    {
+        // A cancelled task is not on the way any more.
+        var stages = d.Tasks.Where(t => t.Status != WorkTaskStatus.Cancelled).GroupBy(t => (t.RunId, t.StepOrder)).Select(g => g.ToList()).ToList();
+        var stops = new List<Stop> { new(d.DepartmentName, L.T("t.started"), "Good", stages.Count > 0, stages.Count == 0 && d.Status is not (TransactionStatus.Closed or TransactionStatus.Cancelled), stages.Count == 0) };
+        for (var i = 0; i < stages.Count; i++)
+        {
+            // A stage is as far as the task that is least far.
+            var behind = stages[i].FirstOrDefault(t => Active(t.Status)) ?? stages[i].FirstOrDefault(t => t.Status != WorkTaskStatus.Accepted) ?? stages[i][0];
+            stops.Add(new(string.Join(L.Arabic ? "، " : ", ", stages[i].Select(t => t.ToDepartmentName).Distinct()), Labels.Of(behind.Status, L.Arabic), Format.Tone(behind.Status), behind.Status == WorkTaskStatus.Accepted, Active(behind.Status), i == stages.Count - 1));
+        }
+        return stops;
     }
 }

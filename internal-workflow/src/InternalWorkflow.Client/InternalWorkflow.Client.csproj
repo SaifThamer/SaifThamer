@@ -6,6 +6,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Fonts/*.ttf" />
+    <Content Include="Fonts/OFL.txt" Link="IBM-Plex-Sans-Arabic-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../InternalWorkflow.Client.Core/InternalWorkflow.Client.Core.csproj" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />

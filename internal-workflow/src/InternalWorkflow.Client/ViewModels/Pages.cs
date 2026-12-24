@@ -9,13 +9,14 @@ using InternalWorkflow.Shared;
 
 namespace InternalWorkflow.Client;
 
-public sealed record Tile(string Label, int Value, string Tone, string Target);
+public sealed record Tile(string Label, int Value, string Tone, string Target, string Icon = "I.folder");
 public sealed record Bar(string Label, int Value, double Share);
 
 public sealed partial class DashboardPage(Shell shell) : Page(shell)
 {
     public override string Title => L.F("d.welcome", S.User.FullName);
     [ObservableProperty] public partial IReadOnlyList<Tile> Tiles { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<Tile> Totals { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<Bar> ByStatus { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<Bar> ByDepartment { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<Bar> ByDay { get; set; } = [];
@@ -27,9 +28,13 @@ public sealed partial class DashboardPage(Shell shell) : Page(shell)
         var d = await Api.GetAsync<DashboardDto>("dashboard");
         Tiles =
         [
-            new(L.T("d.total"), d.Total, "Info", "search"), new(L.T("d.new"), d.New, "Info", "search"), new(L.T("d.incoming"), d.Incoming, "Info", "inbox"), new(L.T("d.outgoing"), d.Outgoing, "Info", "outbox"),
-            new(L.T("d.progress"), d.InProgress, "Warn", "search"), new(L.T("d.completed"), d.CompletedTasks, "Good", "tasks"), new(L.T("d.overdue"), d.OverdueTasks, d.OverdueTasks > 0 ? "Bad" : "Quiet", "tasks"),
-            new(L.T("d.mytasks"), d.MyTasks, "Info", "tasks"), new(L.T("d.unread"), d.UnreadNotifications, "Quiet", "notifications")
+            new(L.T("d.mytasks"), d.MyTasks, d.MyTasks > 0 ? "Info" : "Quiet", "tasks", "I.tasks"), new(L.T("d.overdue"), d.OverdueTasks, d.OverdueTasks > 0 ? "Bad" : "Quiet", "tasks", "I.clock"),
+            new(L.T("d.incoming"), d.Incoming, d.Incoming > 0 ? "Info" : "Quiet", "inbox", "I.inbox"), new(L.T("d.unread"), d.UnreadNotifications, d.UnreadNotifications > 0 ? "Warn" : "Quiet", "notifications", "I.bell")
+        ];
+        Totals =
+        [
+            new(L.T("d.total"), d.Total, "Quiet", "search"), new(L.T("d.new"), d.New, "Quiet", "search"), new(L.T("d.outgoing"), d.Outgoing, "Quiet", "outbox"),
+            new(L.T("d.progress"), d.InProgress, "Quiet", "search"), new(L.T("d.completed"), d.CompletedTasks, "Quiet", "tasks")
         ];
         ByStatus = Bars(d.ByStatus.Select(p => p with { Label = Labels.Of(Enum.Parse<TransactionStatus>(p.Label), L.Arabic) }));
         ByDepartment = Bars(d.ByDepartment); HasDepartments = d.Kind != "employee" && d.ByDepartment.Count > 0;
@@ -262,7 +267,7 @@ public sealed partial class SettingsPage : Page
     public SettingsPage(Shell shell) : base(shell) => Language = Languages[L.Arabic ? 0 : 1];
     partial void OnLanguageChanged(Option oldValue, Option newValue) { if (oldValue is not null && newValue is not null) App.Instance.SetLanguage((string)newValue.Value!); }
     [ObservableProperty] public partial ContactDto? Me { get; set; }
-    protected override async Task FetchAsync() { await S.LoadDirectoryAsync(); Me = S.Contacts.FirstOrDefault(c => c.Id == S.User.Id); }
+    protected override async Task FetchAsync() { await S.LoadDirectoryAsync(); Me = Shell.Me; Shell.RefreshMe(); }
     [RelayCommand]
     async Task ChangePhoto()
     {

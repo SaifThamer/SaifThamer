@@ -38,6 +38,7 @@ public sealed class TextConverter : IValueConverter
 {
     public object Convert(object? value, Type t, object? parameter, CultureInfo c) => (parameter as string) switch
     {
+        "day" => value is DateTime d ? Format.Ltr(d.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) : "",
         "size" => Format.Size((long)(value ?? 0L)),
         "action" => Labels.Action((string)(value ?? ""), L.Arabic),
         "key" => L.T((string)(value ?? "")),
@@ -114,7 +115,12 @@ public static class Attached
     public static bool GetOpensMenu(DependencyObject o) => (bool)o.GetValue(OpensMenuProperty);
 
     // Lets a menu entry name its icon.
-    public static readonly DependencyProperty IconProperty = DependencyProperty.RegisterAttached("Icon", typeof(string), typeof(Attached), new(null, (d, e) => ((System.Windows.Shapes.Path)d).Data = (Geometry)Application.Current.Resources[(string)e.NewValue]));
+    public static readonly DependencyProperty IconProperty = DependencyProperty.RegisterAttached("Icon", typeof(string), typeof(Attached), new(null, (d, e) =>
+    {
+        var path = (System.Windows.Shapes.Path)d; var name = (string)e.NewValue;
+        path.Data = (Geometry)Application.Current.Resources[name];
+        path.FlowDirection = name == "I.flow" ? path.FlowDirection : FlowDirection.LeftToRight; // a check mark or a clock is not mirrored in Arabic
+    }));
     public static void SetIcon(DependencyObject o, string v) => o.SetValue(IconProperty, v);
     public static string GetIcon(DependencyObject o) => (string)o.GetValue(IconProperty);
 

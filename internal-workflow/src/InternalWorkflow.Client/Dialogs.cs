@@ -117,9 +117,10 @@ public sealed class Dialogs : IDialogs
         var problem = new TextBlock { Style = Style("ErrorText"), Visibility = Visibility.Collapsed };
         var ok = new Button { Content = okText ?? L.T("save"), IsDefault = fields.All(f => f.Kind != FieldKind.Multiline), Style = Style(danger ? "DangerButton" : "PrimaryButton"), MinWidth = 100 };
         var cancel = new Button { Content = L.T("cancel"), IsCancel = true, Style = Style("SecondaryButton"), Margin = new(0, 0, 8, 0) };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(24, 12, 24, 18), Children = { cancel, ok } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, ok } };
         var dock = new DockPanel();
-        DockPanel.SetDock(row, Dock.Bottom); dock.Children.Add(row);
+        var footer = new Border { Child = row, Padding = new(24, 14, 24, 14), Background = (System.Windows.Media.Brush)Application.Current.Resources["Canvas"], BorderBrush = (System.Windows.Media.Brush)Application.Current.Resources["Line"], BorderThickness = new(0, 1, 0, 0) };
+        DockPanel.SetDock(footer, Dock.Bottom); dock.Children.Add(footer);
         DockPanel.SetDock(problem, Dock.Bottom); problem.Margin = new(24, 4, 24, 0); dock.Children.Add(problem);
         dock.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         var w = Create(title, dock, 520);
