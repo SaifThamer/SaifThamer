@@ -1,0 +1,118 @@
+name: Internal Workflow - Windows build and test
+
+on:
+  pull_request:
+    paths: ["internal-workflow/**", ".github/workflows/internal-workflow.yml"]
+  push:
+    tags: ["internal-workflow-v*"] # publishes a release once everything below has passed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: internal-workflow-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: internal-workflow
+    shell: pwsh
+
+jobs:
+  tests:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Start the PostgreSQL version that the installer ships, with the installer's options
+        run: |
+          curl.exe -fsSL -o pg.zip https://get.enterprisedb.com/postgresql/postgresql-17.8-1-windows-x64-binaries.zip
+          if ($LASTEXITCODE) { throw 'PostgreSQL download failed' }
+          tar.exe -xf pg.zip -C $env:RUNNER_TEMP pgsql/bin pgsql/lib pgsql/share
+          $bin = "$env:RUNNER_TEMP\pgsql\bin"; $db = "$env:RUNNER_TEMP\pgdata"
+          $password = [guid]::NewGuid().ToString('N')
+          Set-Content "$env:RUNNER_TEMP\pw.txt" $password -NoNewline
+          & "$bin\initdb.exe" -D $db -U postgres "--pwfile=$env:RUNNER_TEMP\pw.txt" -A scram-sha-256 -E UTF8 --locale=C --lc-ctype=en-US
+          if ($LASTEXITCODE) { throw 'initdb failed' }
+          & "$bin\pg_ctl.exe" register -N IwTestDatabase -D $db -o '-p 5544 -c max_connections=200'
+          icacls $db /grant '*S-1-5-20:(OI)(CI)F' /Q
+          sc.exe config IwTestDatabase obj= 'NT AUTHORITY\NetworkService'
+          Start-Service IwTestDatabase
+          "IW_TEST_PG=Host=127.0.0.1;Port=5544;Username=postgres;Password=$password" >> $env:GITHUB_ENV
+          "IW_TEST_PG_BIN=$bin" >> $env:GITHUB_ENV
+      - run: dotnet test tests/InternalWorkflow.Tests
+
+  installers:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Download PostgreSQL and the Visual C++ runtime
+        run: |
+          curl.exe -fsSL -o installer/prereq/postgresql-17.8-1-windows-x64-binaries.zip https://get.enterprisedb.com/postgresql/postgresql-17.8-1-windows-x64-binaries.zip
+          if ($LASTEXITCODE) { throw 'PostgreSQL download failed' }
+          curl.exe -fsSL -o installer/prereq/vc_redist.x64.exe https://aka.ms/vs/17/release/vc_redist.x64.exe
+          if ($LASTEXITCODE) { throw 'Runtime download failed' }
+          $signature = Get-AuthenticodeSignature installer/prereq/vc_redist.x64.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'The runtime is not signed by Microsoft' }
+      - name: Inno Setup
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - name: Build the installers
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File installer\build.ps1
+      - name: Build a newer client for the update test
+        run: |
+          dotnet publish src/InternalWorkflow.Client -c Release -r win-x64 --self-contained -p:Version=1.0.1 -p:DebugType=none -o artifacts/client-update
+          if ($LASTEXITCODE) { throw 'publish failed' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DAppVersion=1.0.1 "/DOutDir=$PWD\artifacts\update" "/DClientDir=$PWD\artifacts\client-update" installer\client\client.iss
+          if ($LASTEXITCODE) { throw 'ISCC failed' }
+      - name: Install, use, upgrade, restore, update and uninstall on this machine
+        run: ./installer/test-installation.ps1 -SetupDir "$PWD\artifacts\setup" -IUnderstandThisIsATestComputer -UpdateSetup "$PWD\artifacts\update\ClientSetup.exe" -UpdateVersion 1.0.1 -Screenshots "$PWD\artifacts\screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-screenshots
+          path: internal-workflow/artifacts/screenshots/*.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: internal-workflow-setup
+          path: internal-workflow/artifacts/setup/*.exe
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/internal-workflow-v')
+    needs: [tests, installers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: internal-workflow-setup
+          path: internal-workflow/setup
+      - name: Publish the tested installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#internal-workflow-v}"
+          grep -q "<Version>$version</Version>" Directory.Build.props
+          (cd setup && sha256sum *.exe | tee SHA256SUMS.txt)
+          title="نظام المعاملات والمهام الداخلي $version"
+          # The tag may have been made on GitHub together with an empty release.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" setup/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file docs/release-notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" setup/* --verify-tag --title "$title" --notes-file docs/release-notes.md
+          fi

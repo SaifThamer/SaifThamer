@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+publish/
+artifacts/
+installer/prereq/*
+!installer/prereq/README.md
+*.pfx
+*.pem
+server.json
+server-trust.json

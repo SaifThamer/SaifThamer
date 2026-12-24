@@ -1,0 +1,190 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:InternalWorkflow.Client" xmlns:c="clr-namespace:InternalWorkflow.Contracts;assembly=InternalWorkflow.Contracts" xmlns:sh="clr-namespace:InternalWorkflow.Shared;assembly=InternalWorkflow.Shared">
+  <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/InternalWorkflow.Client;component/Theme.xaml" /></ResourceDictionary.MergedDictionaries>
+
+  <!-- Left-to-right, because a mirrored layout would also mirror the face. -->
+  <DataTemplate x:Key="Avatar"><Viewbox FlowDirection="LeftToRight"><Grid Width="40" Height="40"><Ellipse Fill="{StaticResource PrimarySoft}" /><TextBlock Text="{Binding FullName, Converter={StaticResource Initial}}" Foreground="{StaticResource PrimaryDark}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <Ellipse Visibility="{Binding Photo, Converter={StaticResource Show}}"><Ellipse.Fill><ImageBrush ImageSource="{Binding Photo, Converter={StaticResource Photo}}" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse></Grid></Viewbox></DataTemplate>
+  <Style x:Key="Empty" TargetType="Control">
+    <Setter Property="Focusable" Value="False" /><Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="30" />
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Control"><StackPanel><Border Width="56" Height="56" CornerRadius="28" Background="{StaticResource QuietFill}"><Path Style="{StaticResource Icon}" Width="24" Height="24" Data="{StaticResource I.inbox}" Stroke="{StaticResource MutedInk}" /></Border><TextBlock Text="{l:T empty}" Style="{StaticResource Muted}" FontSize="14" HorizontalAlignment="Center" Margin="0,12,0,0" /></StackPanel></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <DataTemplate x:Key="Chip"><Border CornerRadius="5" Padding="9,2" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{Binding Converter={StaticResource Tone}}"><TextBlock Text="{Binding Converter={StaticResource Text}}" Foreground="{Binding Converter={StaticResource Tone}, ConverterParameter=fg}" FontSize="12" /></Border></DataTemplate>
+
+  <DataTemplate DataType="{x:Type c:TaskDto}">
+    <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="16,14">
+      <StackPanel>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top"><ContentControl Content="{Binding Priority}" ContentTemplate="{StaticResource Chip}" Focusable="False" Margin="0,0,6,0" /><ContentControl Content="{Binding Status}" ContentTemplate="{StaticResource Chip}" Focusable="False" /></StackPanel>
+          <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="{Binding Status, Converter={StaticResource Tone}}" Margin="0,0,12,0" VerticalAlignment="Top"><TextBlock Text="{Binding StepOrder}" FontWeight="SemiBold" Foreground="{Binding Status, Converter={StaticResource Tone}, ConverterParameter=fg}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+          <StackPanel><TextBlock Text="{Binding Title}" Style="{StaticResource H2}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,0"><TextBlock Text="{Binding FromDepartmentName}" Style="{StaticResource Muted}" /><Path Style="{StaticResource Icon}" Width="8" Height="8" Data="{StaticResource I.next}" Stroke="{StaticResource MutedInk}" Margin="8,2,8,0" /><TextBlock FontSize="13" FontWeight="SemiBold"><Run Text="{Binding ToDepartmentName, Mode=OneWay}" /> <Run Text="{Binding ToSectionName, Mode=OneWay}" /></TextBlock></StackPanel></StackPanel>
+        </DockPanel>
+        <TextBlock Text="{Binding Instructions}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding Instructions, Converter={StaticResource Show}}" />
+        <WrapPanel Margin="0,8,0,0">
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,18,2" Visibility="{Binding AssignedToName, Converter={StaticResource Show}}"><Run Text="{l:T k.assignee}" />: <Run Text="{Binding AssignedToName, Mode=OneWay}" Foreground="{StaticResource Ink}" /></TextBlock>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,18,2" Visibility="{Binding SentAt, Converter={StaticResource Show}}"><Run Text="{l:T k.sent}" />: <Run Text="{Binding SentAt, Mode=OneWay, Converter={StaticResource Text}}" /></TextBlock>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,18,2" Visibility="{Binding ReceivedAt, Converter={StaticResource Show}}"><Run Text="{l:T k.received}" />: <Run Text="{Binding ReceivedAt, Mode=OneWay, Converter={StaticResource Text}}" /> <Run Text="{Binding ReceivedByName, Mode=OneWay}" /></TextBlock>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,18,2" Visibility="{Binding SubmittedAt, Converter={StaticResource Show}}"><Run Text="{l:T k.finished}" />: <Run Text="{Binding SubmittedAt, Mode=OneWay, Converter={StaticResource Text}}" /></TextBlock>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,0,18,2" Visibility="{Binding DueAt, Converter={StaticResource Show}}"><Run Text="{l:T t.due}" />: <Run Text="{Binding DueAt, Mode=OneWay, Converter={StaticResource Text}}" /></TextBlock>
+          <TextBlock Text="{l:T t.overdue}" Foreground="{StaticResource BadInk}" FontWeight="SemiBold" FontSize="12.5" Visibility="{Binding IsOverdue, Converter={StaticResource Show}}" />
+        </WrapPanel>
+        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ResultNote, Converter={StaticResource Show}}"><Run Text="{l:T k.result}" Foreground="{StaticResource MutedInk}" />: <Run Text="{Binding ResultNote, Mode=OneWay}" /></TextBlock>
+        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource BadInk}" Visibility="{Binding Reason, Converter={StaticResource Show}}"><Run Text="{l:T reason}" />: <Run Text="{Binding Reason, Mode=OneWay}" /></TextBlock>
+        <WrapPanel Margin="0,10,0,0">
+          <ItemsControl ItemsSource="{Binding Converter={StaticResource TaskActions}}" Focusable="False">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Button Content="{Binding Text}" Margin="0,0,8,0" CommandParameter="{Binding}" Command="{Binding DataContext.ActCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}">
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}"><Style.Triggers><DataTrigger Binding="{Binding IsMain}" Value="True"><Setter Property="Background" Value="{StaticResource Primary}" /><Setter Property="BorderBrush" Value="{StaticResource Primary}" /><Setter Property="Foreground" Value="White" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger></Style.Triggers></Style></Button.Style>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Content="{l:T options}" Visibility="{Binding Converter={StaticResource TaskActions}}" Style="{StaticResource LinkButton}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}" l:Attached.OpensMenu="True">
+            <Button.ContextMenu><ContextMenu ItemsSource="{Binding Converter={StaticResource TaskActions}, ConverterParameter=menu}"><ContextMenu.ItemContainerStyle><Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"><Setter Property="Header" Value="{Binding Text}" /><Setter Property="CommandParameter" Value="{Binding}" /><Setter Property="Command" Value="{Binding PlacementTarget.Tag.ActCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" /></Style></ContextMenu.ItemContainerStyle></ContextMenu></Button.ContextMenu>
+          </Button>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type l:ChatPanel}">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding SearchCommand}" ToolTip="{l:T search}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.search}" /></Button>
+        <TextBox DockPanel.Dock="Right" Width="200" Tag="{l:T c.searchin}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"><TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchCommand}" /></TextBox.InputBindings></TextBox>
+        <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+      </DockPanel>
+      <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" Visibility="{Binding CanSend, Converter={StaticResource Show}}">
+        <DockPanel Visibility="{Binding AttachedText, Converter={StaticResource Show}}" Margin="0,0,0,6"><Button DockPanel.Dock="Right" Content="{l:T delete}" Style="{StaticResource LinkButton}" Command="{Binding ClearAttachedCommand}" /><TextBlock Text="{Binding AttachedText}" Style="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" /></DockPanel>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="{l:T c.send}" Style="{StaticResource PrimaryButton}" Command="{Binding SendCommand}" Margin="8,0,0,0" />
+          <Button DockPanel.Dock="Right" Content="{l:T c.attach}" Command="{Binding AttachCommand}" Margin="8,0,0,0" />
+          <TextBox Tag="{l:T c.type}" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" MaxHeight="110" VerticalScrollBarVisibility="Auto"><TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SendCommand}" /></TextBox.InputBindings></TextBox>
+        </DockPanel>
+      </StackPanel>
+      <Border Style="{StaticResource Card}" Padding="10" Background="{StaticResource Canvas}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" l:Attached.Follow="{Binding Messages}">
+          <StackPanel>
+            <Button Content="{l:T prev}" HorizontalAlignment="Center" Style="{StaticResource LinkButton}" Command="{Binding OlderCommand}" Visibility="{Binding HasOlder, Converter={StaticResource Show}}" />
+            <ItemsControl ItemsSource="{Binding Messages}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+              <Border x:Name="b" CornerRadius="10" Padding="14,9" Margin="0,4" MaxWidth="520" HorizontalAlignment="Right" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <StackPanel>
+                  <TextBlock x:Name="who" Text="{Binding Message.SenderName}" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource Primary}" />
+                  <TextBlock Text="{Binding Message.Text}" TextWrapping="Wrap" Visibility="{Binding Message.Text, Converter={StaticResource Show}}" />
+                  <ItemsControl ItemsSource="{Binding Message.Attachments}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" CommandParameter="{Binding}" Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /> (<Run Text="{Binding Size, Mode=OneWay, Converter={StaticResource Text}, ConverterParameter=size}" />)</TextBlock></Button></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  <TextBlock Text="{Binding Footer}" Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0" />
+                </StackPanel>
+              </Border>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding IsMine}" Value="True"><Setter TargetName="b" Property="HorizontalAlignment" Value="Left" /><Setter TargetName="b" Property="Background" Value="{StaticResource PrimarySoft}" /><Setter TargetName="who" Property="Visibility" Value="Collapsed" /></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </DockPanel>
+  </DataTemplate>
+
+  <!-- open edits: shown in the workspace page and above a transaction's files -->
+  <DataTemplate DataType="{x:Type l:EditItem}">
+    <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,8"><DockPanel>
+      <WrapPanel DockPanel.Dock="Right">
+        <Button Content="{l:T w.reopen}" Style="{StaticResource LinkButton}" CommandParameter="{Binding}" Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+        <Button Content="{l:T w.savekeep}" Style="{StaticResource LinkButton}" CommandParameter="{Binding}" Command="{Binding DataContext.SaveEditCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+        <Button Content="{l:T w.savefinish}" Style="{StaticResource PrimaryButton}" MinHeight="28" CommandParameter="{Binding}" Command="{Binding DataContext.FinishEditCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+        <Button Content="{l:T w.discard}" Style="{StaticResource LinkButton}" Foreground="{StaticResource BadInk}" CommandParameter="{Binding}" Command="{Binding DataContext.DiscardEditCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+      </WrapPanel>
+      <Border CornerRadius="10" Padding="9,2" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" Background="{Binding Tone, Converter={StaticResource ToneName}}"><TextBlock Text="{Binding State}" FontSize="12" Foreground="{Binding Tone, Converter={StaticResource ToneName}, ConverterParameter=fg}" /></Border>
+      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" /></DockPanel></Border>
+  </DataTemplate>
+
+  <!-- login -->
+  <DataTemplate DataType="{x:Type l:LoginViewModel}">
+    <Grid Background="{StaticResource Surface}"><Grid.ColumnDefinitions><ColumnDefinition Width="0.85*" /><ColumnDefinition /></Grid.ColumnDefinitions>
+      <Border Background="{StaticResource Nav}" Padding="48,40">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" Foreground="{StaticResource NavMuted}" FontSize="13" HorizontalAlignment="Left" />
+          <StackPanel VerticalAlignment="Center">
+            <Border Width="52" Height="52" CornerRadius="12" Background="{StaticResource Primary}" HorizontalAlignment="Left"><Path Style="{StaticResource Icon}" Width="26" Height="26" Data="{StaticResource I.flow}" Stroke="White" /></Border>
+            <TextBlock Text="{Binding Heading}" Foreground="White" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,22,0,6" />
+            <TextBlock Text="{l:T login.promise}" Foreground="{StaticResource NavInk}" FontSize="15" LineHeight="26" TextWrapping="Wrap" MaxWidth="420" HorizontalAlignment="Left" />
+            <Grid Margin="0,40,0,0" MaxWidth="420" HorizontalAlignment="Left" Width="420"><Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+              <Border Grid.ColumnSpan="3" Height="2" Background="{StaticResource NavLine}" VerticalAlignment="Top" Margin="0,8,0,0" />
+              <StackPanel><Ellipse Width="18" Height="18" Fill="{StaticResource NavAccent}" HorizontalAlignment="Left" /><TextBlock Text="{l:T login.step1}" Foreground="{StaticResource NavInk}" FontSize="13" Margin="0,8,0,0" /></StackPanel>
+              <StackPanel Grid.Column="1"><Ellipse Width="18" Height="18" Fill="{StaticResource NavAccent}" HorizontalAlignment="Left" /><TextBlock Text="{l:T login.step2}" Foreground="{StaticResource NavInk}" FontSize="13" Margin="0,8,0,0" /></StackPanel>
+              <StackPanel Grid.Column="2"><Ellipse Width="18" Height="18" Fill="{StaticResource NavAccent}" HorizontalAlignment="Left" /><TextBlock Text="{l:T login.step3}" Foreground="{StaticResource NavInk}" FontSize="13" Margin="0,8,0,0" /></StackPanel>
+              <StackPanel Grid.Column="3"><Ellipse Width="18" Height="18" Fill="{StaticResource Nav}" Stroke="{StaticResource NavAccent}" StrokeThickness="3" HorizontalAlignment="Left" /><TextBlock Text="{l:T login.step4}" Foreground="{StaticResource NavInk}" FontSize="13" Margin="0,8,0,0" /></StackPanel>
+            </Grid>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <StackPanel Grid.Column="1" Width="380" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <TextBlock Text="{l:T login}" FontSize="24" FontWeight="SemiBold" /><TextBlock Text="{l:T login.subtitle}" Style="{StaticResource Muted}" FontSize="14" Margin="0,2,0,28" />
+        <TextBlock Text="{l:T username}" Style="{StaticResource FieldLabel}" /><TextBox AutomationProperties.Name="{l:T username}" MinHeight="44" Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" Margin="0,0,0,16" />
+        <TextBlock Text="{l:T password}" Style="{StaticResource FieldLabel}" /><PasswordBox x:Name="pw" AutomationProperties.Name="{l:T password}" MinHeight="44" FlowDirection="LeftToRight" Margin="0,0,0,20" />
+        <Border Background="{StaticResource BadFill}" CornerRadius="6" Padding="12,9" Margin="0,0,0,14" Visibility="{Binding Problem, Converter={StaticResource Show}}"><TextBlock Text="{Binding Problem}" Style="{StaticResource ErrorText}" /></Border>
+        <Button Content="{l:T login}" IsDefault="True" Style="{StaticResource PrimaryButton}" MinHeight="46" FontSize="15" Command="{Binding SignInCommand}" CommandParameter="{Binding ElementName=pw}" />
+        <Border Height="1" Background="{StaticResource Line}" Margin="0,28,0,16" />
+        <DockPanel><Ellipse Width="9" Height="9" Margin="0,0,9,0"><Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{StaticResource Waiting}" /><Style.Triggers><DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter Property="Fill" Value="{StaticResource Online}" /></DataTrigger></Style.Triggers></Style></Ellipse.Style></Ellipse><TextBlock Text="{Binding Connection}" Style="{StaticResource Muted}" TextWrapping="Wrap" /></DockPanel>
+        <WrapPanel Margin="-7,6,0,0"><Button Content="{l:T retry}" Style="{StaticResource LinkButton}" Command="{Binding ConnectCommand}" Visibility="{Binding IsConnected, Converter={StaticResource Show}, ConverterParameter=not}" /><Button Content="{l:T manual}" Style="{StaticResource LinkButton}" Command="{Binding ManualCommand}" /><Button Content="{l:T language.switch}" Style="{StaticResource LinkButton}" Command="{Binding SwitchLanguageCommand}" /></WrapPanel>
+      </StackPanel>
+    </Grid>
+  </DataTemplate>
+
+  <!-- frame -->
+  <Style x:Key="NavFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border Margin="1" CornerRadius="6" BorderThickness="2" BorderBrush="{StaticResource NavAccent}" /></ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+    <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="{StaticResource NavInk}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="13,0" /><Setter Property="MinHeight" Value="36" /><Setter Property="Margin" Value="0,1" /><Setter Property="FocusVisualStyle" Value="{StaticResource NavFocus}" />
+    <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource NavHover}" /></Trigger></Style.Triggers>
+  </Style>
+  <DataTemplate x:Key="NavEntry">
+              <Button x:Name="b" Style="{StaticResource NavButton}" ToolTip="{Binding Text}" ToolTipService.IsEnabled="{Binding DataContext.Collapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}}" AutomationProperties.Name="{Binding Text}" CommandParameter="{Binding Key}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                <DockPanel>
+                  <Path x:Name="i" DockPanel.Dock="Left" Style="{StaticResource Icon}" l:Attached.Icon="{Binding Icon}" />
+                  <Border DockPanel.Dock="Right" Background="{StaticResource NavAccent}" CornerRadius="9" MinWidth="20" Padding="5,1" VerticalAlignment="Center" Visibility="{Binding Badge, Converter={StaticResource Show}}"><TextBlock Text="{Binding Badge}" Foreground="{StaticResource Nav}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" /></Border>
+                  <TextBlock Text="{Binding Text}" Margin="12,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="{Binding DataContext.Collapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Show}, ConverterParameter=not}" />
+                </DockPanel></Button>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource NavActive}" /><Setter TargetName="b" Property="Foreground" Value="White" /><Setter TargetName="b" Property="FontWeight" Value="SemiBold" /><Setter TargetName="i" Property="Stroke" Value="{StaticResource NavAccent}" /></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate>
+  <DataTemplate DataType="{x:Type l:Shell}">
+    <Grid>
+      <DockPanel>
+        <Border DockPanel.Dock="Left" Background="{StaticResource Nav}">
+          <Border.Style><Style TargetType="Border"><Setter Property="Width" Value="240" /><Style.Triggers><DataTrigger Binding="{Binding Collapsed}" Value="True"><Setter Property="Width" Value="64" /></DataTrigger></Style.Triggers></Style></Border.Style>
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="13,14,12,8">
+              <ToggleButton DockPanel.Dock="Left" IsChecked="{Binding Collapsed}" Width="38" Height="38" ToolTip="{l:T nav.menu}" AutomationProperties.Name="{l:T nav.menu}" Foreground="{StaticResource NavInk}" Cursor="Hand" FocusVisualStyle="{StaticResource NavFocus}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border x:Name="b" Background="Transparent" CornerRadius="6"><Path Style="{StaticResource Icon}" Data="{StaticResource I.menu}" /></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource NavHover}" /></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template></ToggleButton>
+              <TextBlock Text="{Binding Heading}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding Collapsed, Converter={StaticResource Show}, ConverterParameter=not}" />
+            </DockPanel>
+            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource NavLine}" BorderThickness="0,1,0,0" Padding="10,8" Visibility="{Binding CanSwitchMode, Converter={StaticResource Show}}"><Button Style="{StaticResource NavButton}" Command="{Binding SwitchModeCommand}">
+              <StackPanel Orientation="Horizontal"><Path><Path.Style><Style TargetType="Path" BasedOn="{StaticResource Icon}"><Setter Property="Data" Value="{StaticResource I.server}" /><Style.Triggers><DataTrigger Binding="{Binding AdminMode}" Value="True"><Setter Property="Data" Value="{StaticResource I.dashboard}" /></DataTrigger></Style.Triggers></Style></Path.Style></Path><TextBlock Margin="12,0,0,0" Visibility="{Binding Collapsed, Converter={StaticResource Show}, ConverterParameter=not}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="{l:T nav.admin}" /><Style.Triggers><DataTrigger Binding="{Binding AdminMode}" Value="True"><Setter Property="Text" Value="{l:T nav.dashboard}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel></Button></Border>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ScrollViewer.Resources><SolidColorBrush x:Key="ThumbFill" Color="#3B5872" /></ScrollViewer.Resources><StackPanel Margin="10,0,10,4"><ItemsControl ItemsSource="{Binding Menu}" ItemTemplate="{StaticResource NavEntry}" Focusable="False" /><Button Style="{StaticResource NavButton}" AutomationProperties.Name="{l:T nav.more}" ToolTip="{l:T nav.more}" ToolTipService.IsEnabled="{Binding Collapsed}" Margin="0,9,0,1" Command="{Binding ToggleMoreCommand}" Visibility="{Binding HasMore, Converter={StaticResource Show}}"><DockPanel><Path DockPanel.Dock="Left" Style="{StaticResource Icon}" Data="{StaticResource I.more}" /><TextBlock Text="{l:T nav.more}" Margin="12,0,6,0" VerticalAlignment="Center" Visibility="{Binding Collapsed, Converter={StaticResource Show}, ConverterParameter=not}" /></DockPanel></Button><ItemsControl ItemsSource="{Binding More}" ItemTemplate="{StaticResource NavEntry}" Focusable="False" Visibility="{Binding ShowMore, Converter={StaticResource Show}}" /></StackPanel></ScrollViewer>
+          </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,5">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding TransferText, Converter={StaticResource Show}}"><TextBlock Text="{Binding TransferText}" Style="{StaticResource Muted}" Margin="0,0,10,0" /><ProgressBar Width="160" Height="6" Maximum="1" Value="{Binding TransferValue, Mode=OneWay}" Foreground="{StaticResource Primary}" BorderThickness="0" Background="{StaticResource QuietFill}" VerticalAlignment="Center" /></StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="dot" Width="8" Height="8" Fill="{StaticResource Online}" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock x:Name="net" Text="{l:T online}" Style="{StaticResource Muted}" /><TextBlock Text="{Binding ServerName}" Style="{StaticResource Muted}" Margin="12,0,0,0" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,11">
+          <DockPanel>
+            <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="0,0,8,0" Command="{Binding GoBackCommand}" ToolTip="{l:T back}" AutomationProperties.Name="{l:T back}" Visibility="{Binding CanGoBack, Converter={StaticResource Show}}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.back}" /></Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding SignOutCommand}" ToolTip="{l:T logout}" AutomationProperties.Name="{l:T logout}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.exit}" /></Button>
+            <StackPanel DockPanel.Dock="Right" Margin="10,0,10,0" VerticalAlignment="Center"><TextBlock Text="{Binding UserName}" FontWeight="SemiBold" /><TextBlock Text="{Binding UserDetail}" Style="{StaticResource Muted}" FontSize="12" Visibility="{Binding UserDetail, Converter={StaticResource Show}}" /></StackPanel>
+            <ContentControl DockPanel.Dock="Right" Content="{Binding Me}" ContentTemplate="{StaticResource Avatar}" Width="38" Height="38" Margin="14,0,0,0" Focusable="False" Visibility="{Binding Me, Converter={StaticResource Show}}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding Current.LoadCommand}" ToolTip="{l:T refresh}" AutomationProperties.Name="{l:T refresh}"><Path Style="{StaticResource Icon}" Data="{StaticResource I.refresh}" /></Button>
+            <TextBlock Text="{Binding Current.Title}" Style="{StaticResource H1}" />
+          </DockPanel>
+        </Border>
+        <Border x:Name="off" DockPanel.Dock="Top" Background="{StaticResource WarnFill}" Padding="18,8" Visibility="Collapsed"><TextBlock Foreground="{StaticResource WarnInk}" TextWrapping="Wrap"><Run Text="{l:T offline}" FontWeight="SemiBold" /> <Run Text="{l:T offline.hint}" /></TextBlock></Border>
+        <Border x:Name="problem" DockPanel.Dock="Top" Background="{StaticResource BadFill}" Padding="18,8" Visibility="{Binding Current.Problem, Converter={StaticResource Show}, FallbackValue=Collapsed}"><DockPanel><Button DockPanel.Dock="Right" Content="{l:T retry}" Style="{StaticResource LinkButton}" Command="{Binding Current.LoadCommand}" /><TextBlock Text="{Binding Current.Problem}" Foreground="{StaticResource BadInk}" TextWrapping="Wrap" VerticalAlignment="Center" /></DockPanel></Border>
+        <ProgressBar DockPanel.Dock="Top" Height="3" IsIndeterminate="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Primary}"><ProgressBar.Style><Style TargetType="ProgressBar"><Setter Property="Visibility" Value="Hidden" /><Style.Triggers><DataTrigger Binding="{Binding Current.IsLoading}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger><DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></ProgressBar.Style></ProgressBar>
+        <ContentControl Content="{Binding Current}" Margin="24,18,24,18" Focusable="False" />
+      </DockPanel>
+      <Grid Background="#66182635" Visibility="{Binding Overlay, Converter={StaticResource Show}}"><Border Style="{StaticResource Card}" MaxWidth="860" MaxHeight="560" Margin="40" VerticalAlignment="Center"><ContentControl Content="{Binding Overlay}" Focusable="False" /></Border></Grid>
+      <Border Background="{StaticResource Nav}" CornerRadius="8" Padding="18,11" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,48" MaxWidth="620" IsHitTestVisible="False" Visibility="{Binding ToastText, Converter={StaticResource Show}}"><TextBlock Text="{Binding ToastText}" Foreground="White" TextWrapping="Wrap" /></Border>
+    </Grid>
+    <DataTemplate.Triggers><DataTrigger Binding="{Binding IsOnline}" Value="False"><Setter TargetName="dot" Property="Fill" Value="#C0392B" /><Setter TargetName="net" Property="Text" Value="{l:T offline}" /><Setter TargetName="off" Property="Visibility" Value="Visible" /></DataTrigger></DataTemplate.Triggers>
+  </DataTemplate>
+</ResourceDictionary>
