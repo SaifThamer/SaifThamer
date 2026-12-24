@@ -21,8 +21,8 @@ public sealed partial class TransactionPage(Shell shell, TransactionTarget targe
     bool _chatOpened;
     public override string Title => Data is null ? "" : $"{Data.Number}  {Data.Title}";
     public ChatPanel Chat { get; } = new(shell);
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(CanSubmitNote), nameof(Route), nameof(NowWith))] public partial TransactionDetails? Data { get; set; }
-    [ObservableProperty] public partial int Tab { get; set; } = Math.Max(0, Array.IndexOf(Tabs, target.Tab));
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(CanSubmitNote), nameof(Route), nameof(NowWith), nameof(Next), nameof(StepText), nameof(StepOnOtherTab), nameof(SendFirst), nameof(SendMore), nameof(CloseNow), nameof(CanIssue), nameof(HasOptions))] public partial TransactionDetails? Data { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StepOnOtherTab))] public partial int Tab { get; set; } = Math.Max(0, Array.IndexOf(Tabs, target.Tab));
     [ObservableProperty] public partial IReadOnlyList<TimelineEntry> Timeline { get; set; } = [];
     [ObservableProperty] public partial string NoteText { get; set; } = "";
     [ObservableProperty] public partial bool HasNoTasks { get; set; }
@@ -41,6 +41,17 @@ public sealed partial class TransactionPage(Shell shell, TransactionTarget targe
             return d.Status is TransactionStatus.Closed or TransactionStatus.Cancelled ? Labels.Of(d.Status, L.Arabic) : people.Count > 0 ? string.Join(L.Arabic ? "، " : ", ", people) : d.DepartmentName;
         }
     }
+
+    // --- the one thing to do next ---
+    public TaskAction? Next => Data?.Tasks.Select(TaskAction.Next).OfType<TaskAction>().FirstOrDefault();
+    /// <summary>The task list has the button on the task itself, so it is repeated here only for the other tabs.</summary>
+    public bool StepOnOtherTab => Next is not null && Tab != 0;
+    public bool SendFirst => Data is { Can.Send: true } d && d.Tasks.All(t => t.Status == WorkTaskStatus.Cancelled);
+    public bool SendMore => Data?.Can.Send == true && !SendFirst;
+    public bool CloseNow => Data is { Can.Close: true } d && !SendFirst && d.Tasks.All(t => t.Status is WorkTaskStatus.Accepted or WorkTaskStatus.Cancelled);
+    public bool CanIssue => Data is { Status: TransactionStatus.Draft, Can.Edit: true };
+    public bool HasOptions => Data?.Can is { } c && (c.Edit || c.Send || c.Close || c.Cancel || c.Reopen || c.Delete);
+    public string StepText => Next is { } n ? L.F("t.step.task", n.Task.Title) : SendFirst ? L.T("t.step.send") : CloseNow ? L.T("t.step.close") : Data?.Status is TransactionStatus.Closed or TransactionStatus.Cancelled ? "" : L.T("t.step.none");
 
     // --- workspace state ---
     WorkspaceDto _space = new([], []);
@@ -248,7 +259,10 @@ public sealed partial class ComposeRow : ObservableObject
     public bool IsTask => !IsTemplate;
     public Option[] Departments { get; }
     public Option[] Priorities { get; }
-    [ObservableProperty] public partial int Step { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StepText))] public partial int Step { get; set; }
+    public string StepText => L.F("s.step", Step);
+    /// <summary>Section, person, priority and the like. Most tasks need only a title and a department.</summary>
+    [ObservableProperty] public partial bool ShowMore { get; set; }
     [ObservableProperty] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Instructions { get; set; } = "";
     [ObservableProperty] public partial Option? Department { get; set; }
@@ -276,7 +290,7 @@ public sealed partial class ComposeRow : ObservableObject
     public TemplateStepDto ToStep() => new(Step, Title.Trim(), Clean(Instructions), (Guid)Department!.Value!, null, (Guid?)Section?.Value, int.TryParse(Days, out var d) ? d : null, (Priority)Priority.Value!);
     public static ComposeRow From(AppState s, TemplateStepDto t)
     {
-        var r = new ComposeRow(s, t.Order, true) { Title = t.Title, Instructions = t.Instructions ?? "", Days = t.DueInDays?.ToString() ?? "" };
+        var r = new ComposeRow(s, t.Order, true) { Title = t.Title, Instructions = t.Instructions ?? "", Days = t.DueInDays?.ToString() ?? "", ShowMore = t.Instructions is not null || t.SectionId is not null || t.DueInDays is not null };
         r.Department = r.Departments.FirstOrDefault(d => Equals(d.Value, t.DepartmentId));
         r.Section = r.Sections.FirstOrDefault(x => Equals(x.Value, t.SectionId)) ?? r.Sections[0];
         r.Priority = r.Priorities.First(p => Equals(p.Value, t.Priority));

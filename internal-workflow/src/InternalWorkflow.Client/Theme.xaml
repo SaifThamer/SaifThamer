@@ -50,6 +50,7 @@
   <Geometry x:Key="I.exit">M10,4 H4 V20 H10 M9,12 H20 M16,8 L20,12 L16,16</Geometry>
   <Geometry x:Key="I.close">M6,6 L18,18 M18,6 L6,18</Geometry>
   <Geometry x:Key="I.calendar">M4,6 H20 V20 H4 Z M4,10.5 H20 M8.5,3.5 V7.5 M15.5,3.5 V7.5</Geometry>
+  <Geometry x:Key="I.more">M4,11 H6 V13 H4 Z M11,11 H13 V13 H11 Z M18,11 H20 V13 H18 Z</Geometry>
   <Geometry x:Key="I.next">M9,5 L16,12 L9,19</Geometry>
   <Geometry x:Key="I.check">M5,12.5 L10,17.5 L19,7</Geometry>
   <Geometry x:Key="I.clock">M4,12 A8,8 0 1 1 20,12 A8,8 0 1 1 4,12 M12,7.5 V12 L15,14</Geometry>
@@ -182,6 +183,14 @@
       <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Hover}" /></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource PrimarySoft}" /></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <!-- a row of choices, one of them active -->
+  <Style x:Key="Pills" TargetType="ListBox">
+    <Setter Property="BorderThickness" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" /><Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></Setter.Value></Setter>
+    <Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ListBoxItem"><Setter Property="Cursor" Value="Hand" /><Setter Property="Margin" Value="0,0,8,0" /><Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="b" CornerRadius="17" MinHeight="34" Padding="16,0" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1"><ContentPresenter VerticalAlignment="Center" /></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Hover}" /></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource PrimarySoft}" /><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Primary}" /><Setter Property="Foreground" Value="{StaticResource PrimaryDark}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
+  </Style>
   <Style TargetType="ListBox"><Setter Property="BorderThickness" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" /></Style>
   <Style TargetType="DataGridColumnHeader">
     <Setter Property="FontSize" Value="13" /><Setter Property="Background" Value="#F7F9FB" /><Setter Property="Foreground" Value="{StaticResource MutedInk}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="14,11" /><Setter Property="BorderBrush" Value="{StaticResource Line}" /><Setter Property="BorderThickness" Value="0,0,0,1" /><Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -205,7 +214,7 @@
   <Style TargetType="TabControl">
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl"><DockPanel><Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><TabPanel IsItemsHost="True" /></Border><ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0,12,0,0" /></DockPanel></ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style TargetType="ScrollViewer"><Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" /></Style>
+  <Style TargetType="ScrollViewer"><Setter Property="Focusable" Value="False" /></Style>
   <Style TargetType="ToolTip"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Border Background="{StaticResource Nav}" CornerRadius="5" Padding="10,5" MaxWidth="420"><ContentPresenter TextElement.Foreground="White" TextElement.FontFamily="{StaticResource AppFont}" TextElement.FontSize="13"><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style></ContentPresenter.Resources></ContentPresenter></Border></ControlTemplate></Setter.Value></Setter></Style>
   <!-- a share between 0 and 1 -->
   <Style x:Key="Meter" TargetType="ProgressBar">

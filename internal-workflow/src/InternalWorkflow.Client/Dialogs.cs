@@ -5,7 +5,7 @@ using Microsoft.Win32;
 
 namespace InternalWorkflow.Client;
 
-public enum FieldKind { Text, Multiline, Password, Choice, MultiChoice, Date, Check, Info }
+public enum FieldKind { Text, Multiline, Password, Choice, MultiChoice, Date, Check, Info, Files }
 public sealed class Field(string key, string label, FieldKind kind = FieldKind.Text)
 {
     public string Key { get; } = key;
@@ -13,6 +13,8 @@ public sealed class Field(string key, string label, FieldKind kind = FieldKind.T
     public FieldKind Kind { get; } = kind;
     public object? Value { get; init; }
     public bool Required { get; init; }
+    /// <summary>Not needed most of the time, so it is folded under "more options".</summary>
+    public bool Extra { get; init; }
     public Option[] Options { get; init; } = [];
     /// <summary>Recomputes the choices when another field changes, e.g. the sections of the chosen department.</summary>
     public (string Key, Func<object?, Option[]> Options)? DependsOn { get; init; }
@@ -52,11 +54,14 @@ public sealed class Dialogs : IDialogs
     static Window Create(string title, FrameworkElement content, double width)
     {
         content.FlowDirection = Direction;
-        return new()
+        var w = new Window
         {
             Title = title, Content = content, Width = width, SizeToContent = SizeToContent.Height, MaxHeight = SystemParameters.WorkArea.Height * 0.92, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
             Owner = Owner, WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner, Style = (Style)Application.Current.Resources["AppWindow"], Background = System.Windows.Media.Brushes.White
         };
+        // A form that grows when its extra options open must not push its buttons off the screen.
+        w.SizeChanged += (_, _) => { var area = SystemParameters.WorkArea; if (w.Top + w.ActualHeight > area.Bottom) w.Top = Math.Max(area.Top, area.Bottom - w.ActualHeight); };
+        return w;
     }
     static Style Style(string key) => (Style)Application.Current.Resources[key];
 
@@ -83,9 +88,11 @@ public sealed class Dialogs : IDialogs
         var panel = new StackPanel { Margin = new(24, 20, 24, 20) };
         var read = new Dictionary<string, Func<object?>>();
         var changed = new Dictionary<string, Action<Action<object?>>>();
+        var extras = new StackPanel { Visibility = Visibility.Collapsed, Margin = new(0, 8, 0, 0) };
         foreach (var f in fields)
         {
-            if (f.Kind is not FieldKind.Check and not FieldKind.Info) panel.Children.Add(new TextBlock { Text = f.Label + (f.Required ? " *" : ""), Style = Style("FieldLabel") });
+            var place = f.Extra ? extras : panel;
+            if (f.Kind is not FieldKind.Check and not FieldKind.Info) place.Children.Add(new TextBlock { Text = f.Label + (f.Required ? " *" : ""), Style = Style("FieldLabel") });
             FrameworkElement input;
             switch (f.Kind)
             {
@@ -93,6 +100,13 @@ public sealed class Dialogs : IDialogs
                 case FieldKind.Password: var pw = new PasswordBox(); input = pw; read[f.Key] = () => pw.Password; break;
                 case FieldKind.Date: var date = new DatePicker { SelectedDate = (DateTime?)f.Value }; input = date; read[f.Key] = () => date.SelectedDate; break;
                 case FieldKind.Check: var check = new CheckBox { Content = f.Label, IsChecked = (bool?)f.Value ?? false }; input = check; read[f.Key] = () => check.IsChecked == true; break;
+                case FieldKind.Files:
+                    string[] picked = [];
+                    var names = new TextBlock { Style = Style("Muted"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new(12, 0, 0, 0), Text = L.T("t.attach.none") };
+                    var pick = new Button { Content = L.T("t.attach.pick"), Style = Style("SecondaryButton") };
+                    pick.Click += (_, _) => { if (PickFiles(true) is { Length: > 0 } chosen) { picked = [.. picked.Union(chosen)]; names.Text = string.Join(L.Arabic ? "، " : ", ", picked.Select(System.IO.Path.GetFileName)); } };
+                    DockPanel.SetDock(pick, Dock.Left);
+                    input = new DockPanel { Children = { pick, names } }; read[f.Key] = () => picked; break;
                 case FieldKind.Choice:
                     var combo = new ComboBox { ItemsSource = f.Options, SelectedItem = f.Options.FirstOrDefault(o => Equals(o.Value, f.Value)) ?? (f.Required ? null : f.Options.FirstOrDefault()) };
                     input = combo; read[f.Key] = () => (combo.SelectedItem as Option)?.Value;
@@ -112,10 +126,16 @@ public sealed class Dialogs : IDialogs
             }
             input.Margin = new(0, 0, 0, 12);
             System.Windows.Automation.AutomationProperties.SetName(input, f.Label); // for screen readers
-            panel.Children.Add(input);
+            place.Children.Add(input);
+        }
+        if (extras.Children.Count > 0)
+        {
+            var more = new Button { Content = L.T("more.options"), Style = Style("LinkButton"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new(-7, 0, 0, 0) };
+            more.Click += (_, _) => { var open = extras.Visibility != Visibility.Visible; extras.Visibility = open ? Visibility.Visible : Visibility.Collapsed; more.Content = L.T(open ? "fewer.options" : "more.options"); };
+            panel.Children.Add(more); panel.Children.Add(extras);
         }
         var problem = new TextBlock { Style = Style("ErrorText"), Visibility = Visibility.Collapsed };
-        var ok = new Button { Content = okText ?? L.T("save"), IsDefault = fields.All(f => f.Kind != FieldKind.Multiline), Style = Style(danger ? "DangerButton" : "PrimaryButton"), MinWidth = 100 };
+        var ok = new Button { Content = okText ?? L.T("save"), IsDefault = fields.All(f => f.Kind != FieldKind.Multiline || f.Extra), Style = Style(danger ? "DangerButton" : "PrimaryButton"), MinWidth = 100 };
         var cancel = new Button { Content = L.T("cancel"), IsCancel = true, Style = Style("SecondaryButton"), Margin = new(0, 0, 8, 0) };
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, ok } };
         var dock = new DockPanel();
@@ -142,7 +162,7 @@ public sealed class Dialogs : IDialogs
     public bool Compose(ComposeViewModel model)
     {
         var w = Create(model.Title, new ContentControl { Content = model }, 900);
-        w.ResizeMode = ResizeMode.CanResize; w.SizeToContent = SizeToContent.Manual; w.Height = Math.Min(680, w.MaxHeight);
+        w.ResizeMode = ResizeMode.CanResize; w.SizeToContent = SizeToContent.Manual; w.Height = Math.Min(540, w.MaxHeight);
         model.Finished += () => w.DialogResult = true;
         return w.ShowDialog() == true;
     }

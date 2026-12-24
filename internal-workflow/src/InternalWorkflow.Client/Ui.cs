@@ -117,7 +117,7 @@ public static class Attached
     // Lets a menu entry name its icon.
     public static readonly DependencyProperty IconProperty = DependencyProperty.RegisterAttached("Icon", typeof(string), typeof(Attached), new(null, (d, e) =>
     {
-        var path = (System.Windows.Shapes.Path)d; var name = (string)e.NewValue;
+        var path = (System.Windows.Shapes.Path)d; if (e.NewValue is not string name) return; // the template is being taken down
         path.Data = (Geometry)Application.Current.Resources[name];
         path.FlowDirection = name == "I.flow" ? path.FlowDirection : FlowDirection.LeftToRight; // a check mark or a clock is not mirrored in Arabic
     }));

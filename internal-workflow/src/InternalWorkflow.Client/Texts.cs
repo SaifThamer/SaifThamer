@@ -19,17 +19,14 @@ public static class L
     const string Table = """
         app|نظام إدارة المعاملات والمهام|Workflow & Collaboration
         app.admin|إدارة الخادم والنظام|Server administration
-        nav.dashboard|لوحة التحكم|Dashboard
-        nav.mine|معاملاتي|My transactions
-        nav.inbox|الوارد|Inbox
-        nav.outbox|الصادر|Outbox
+        nav.dashboard|الرئيسية|Home
+        nav.mine|المعاملات|Transactions
         nav.tasks|المهام|Tasks
-        nav.workspace|مساحة العمل|Workspace
+        nav.workspace|ملفاتي المفتوحة|My open files
         nav.chat|الدردشة|Chat
         nav.notifications|الإشعارات|Notifications
-        nav.search|البحث|Search
         nav.reports|التقارير|Reports
-        nav.contacts|جهات الاتصال الداخلية|Internal contacts
+        nav.contacts|جهات الاتصال|Contacts
         nav.templates|قوالب مسارات العمل|Workflow templates
         nav.audit|سجل التدقيق|Audit log
         nav.settings|الإعدادات|Settings
@@ -39,9 +36,11 @@ public static class L
         nav.roles|الأدوار والصلاحيات|Roles & permissions
         nav.admin|إدارة النظام|Administration
         nav.menu|طي القائمة أو توسيعها|Collapse or expand the menu
-        nav.group.work|العمل|Work
-        nav.group.people|التواصل|Communication
-        nav.group.follow|المتابعة|Follow-up
+        nav.more|المزيد|More
+        box.mine|معاملاتي|Mine
+        box.inbox|الواردة إلى قسمي|Sent to my department
+        box.outbox|الصادرة من قسمي|Sent by my department
+        box.all|الكل|All
         app.running|البرنامج مفتوح بالفعل على هذا الجهاز|The program is already open on this computer
         ok|موافق|OK
         sort|الترتيب|Sort by
@@ -65,6 +64,9 @@ public static class L
         code|الرمز|Code
         active|فعّال|Active
         actions|الإجراءات|Actions
+        options|خيارات أخرى|Other options
+        more.options|خيارات إضافية|More options
+        fewer.options|إخفاء الخيارات الإضافية|Hide the extra options
         details|التفاصيل|Details
         reason|السبب|Reason
         note|ملاحظة|Note
@@ -109,6 +111,20 @@ public static class L
         logout.edits|لديك ملفات مفتوحة للتحرير فيها تعديلات لم تُرفع. ستبقى محفوظة على هذا الجهاز. هل تريد الخروج؟|You have edited files that were not uploaded. They stay on this computer. Leave anyway?
         session.ended|انتهت الجلسة. سجّل الدخول من جديد.|Your session has ended. Sign in again.
         t.new|معاملة جديدة|New transaction
+        t.create|إنشاء المعاملة|Create transaction
+        t.to|إلى أي قسم؟|Which department?
+        t.to.later|بدون إرسال الآن|Do not send yet
+        t.to.missing|اختر القسم الذي سيستلم المطلوب.|Choose the department that receives this.
+        t.what|ما المطلوب منه؟|What should they do?
+        t.attach|المرفقات|Attachments
+        t.attach.pick|إضافة ملفات|Add files
+        t.attach.none|لا توجد ملفات|No files
+        t.draft.unsent|المسودة لا تُرسل. ألغِ «حفظ كمسودة» أو اختر «بدون إرسال الآن».|A draft is not sent. Clear "Save as draft" or choose "Do not send yet".
+        t.notsent|حُفظت المعاملة، لكنها لم تُرسل إلى القسم. اضغط «إرسال إلى الأقسام» للمحاولة من جديد.|The transaction is saved but was not sent. Use "Send to departments" to try again.
+        t.step.task|المطلوب منك: {0}|Your turn: {0}
+        t.step.send|الخطوة التالية: أرسلها إلى القسم المعني|Next: send it to the right department
+        t.step.close|اكتمل العمل، ويمكنك إغلاق المعاملة|The work is complete. You can close the transaction
+        t.step.none|لا يلزمك شيء الآن|Nothing for you to do now
         t.number|رقم المعاملة|Number
         t.book|رقم الكتاب|Letter number
         t.title|عنوان المعاملة|Title
@@ -170,9 +186,10 @@ public static class L
         k.scope.sent|أرسلناها|Sent by us
         k.openonly|غير المنجزة فقط|Open only
         k.open|فتح المعاملة|Open transaction
-        a.receive|استلام|Receive
+        a.receive|استلام فقط|Receive only
+        a.begin|استلام وبدء العمل|Receive and start
         a.start|بدء العمل|Start
-        a.submit|إنجاز وإرسال|Submit
+        a.submit|إنجاز العمل|Finish
         a.accept|قبول العمل|Accept
         a.return|إعادة للاستكمال|Return
         a.reject|رفض|Reject
@@ -182,9 +199,10 @@ public static class L
         a.submit.note|ملخص ما تم إنجازه|What was done
         a.resend.note|توضيح إضافي للقسم المستلم|Additional explanation
         s.compose|إرسال مهام إلى الأقسام|Send tasks to departments
-        s.hint|المهام ذات رقم المرحلة نفسه تُنفذ بالتوازي، ثم تبدأ المرحلة التالية تلقائياً بعد قبولها.|Tasks with the same step number run in parallel. The next step starts by itself once they are accepted.
-        s.add|إضافة مهمة|Add task
-        s.addstep|إضافة مرحلة|Add step
+        s.step|المرحلة {0}|Step {0}
+        s.hint|اكتب المهمة واختر القسم. مهام المرحلة الواحدة تُنفذ معاً، ثم تبدأ المرحلة التالية تلقائياً.|Write the task and choose the department. Tasks of one step run together, then the next step starts by itself.
+        s.add|إضافة مهمة في المرحلة نفسها|Add a task to this step
+        s.addstep|إضافة مرحلة تالية|Add the next step
         s.send|إرسال|Send
         s.days|مدة الإنجاز (أيام)|Days to finish
         s.everysection|كل القسم|Whole department
@@ -275,7 +293,10 @@ public static class L
         n.TransactionClosed|أُغلقت معاملة|A transaction was closed
         n.BackupFailed|فشل النسخ الاحتياطي|Backup failed
         d.welcome|مرحباً، {0}|Welcome, {0}
-        d.attention|يحتاج إلى متابعتك|Needs your attention
+        d.todo|المطلوب منك الآن|What you need to do
+        d.todo.none|لا يوجد عمل ينتظرك الآن|Nothing is waiting for you
+        d.todo.more|عرض {0} مهام أخرى|Show {0} more tasks
+        d.numbers|عرض الأرقام والإحصاءات|Show the numbers
         d.total|إجمالي المعاملات|All transactions
         d.new|معاملات جديدة|New
         d.incoming|الواردة|Incoming

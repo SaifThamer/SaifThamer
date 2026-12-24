@@ -69,6 +69,7 @@ public partial class App : System.Windows.Application
         if (old is not null) old.Closing -= OnClosing;
         _window = new MainWindow { Content = new System.Windows.Controls.ContentControl { Content = content, Focusable = false, FlowDirection = Dialogs.Direction }, Title = L.T("app"), Width = _state.Settings.Width, Height = _state.Settings.Height };
         if (old is not null) (_window.WindowStartupLocation, _window.Left, _window.Top, _window.WindowState) = (WindowStartupLocation.Manual, old.RestoreBounds.Left, old.RestoreBounds.Top, old.WindowState);
+        _window.SizeChanged += (_, e) => (content as Shell)?.Fit(e.NewSize.Width);
         _window.Closing += OnClosing;
         _window.Closed += (s, _) => { if (s == _window) Shutdown(); };
         _window.Show();

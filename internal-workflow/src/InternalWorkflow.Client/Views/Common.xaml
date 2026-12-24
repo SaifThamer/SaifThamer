@@ -30,16 +30,19 @@
         </WrapPanel>
         <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ResultNote, Converter={StaticResource Show}}"><Run Text="{l:T k.result}" Foreground="{StaticResource MutedInk}" />: <Run Text="{Binding ResultNote, Mode=OneWay}" /></TextBlock>
         <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource BadInk}" Visibility="{Binding Reason, Converter={StaticResource Show}}"><Run Text="{l:T reason}" />: <Run Text="{Binding Reason, Mode=OneWay}" /></TextBlock>
-        <DockPanel Margin="0,8,0,0" LastChildFill="False">
-          <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Converter={StaticResource TaskActions}}" Focusable="False">
+        <WrapPanel Margin="0,10,0,0">
+          <ItemsControl ItemsSource="{Binding Converter={StaticResource TaskActions}}" Focusable="False">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate>
-              <Button Content="{Binding Text}" Margin="0,0,8,0" MinHeight="34" CommandParameter="{Binding}" Command="{Binding DataContext.ActCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}">
-                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}"><Style.Triggers><DataTrigger Binding="{Binding Tone}" Value="main"><Setter Property="Background" Value="{StaticResource Primary}" /><Setter Property="BorderBrush" Value="{StaticResource Primary}" /><Setter Property="Foreground" Value="White" /></DataTrigger></Style.Triggers></Style></Button.Style>
+              <Button Content="{Binding Text}" Margin="0,0,8,0" CommandParameter="{Binding}" Command="{Binding DataContext.ActCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}">
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}"><Style.Triggers><DataTrigger Binding="{Binding IsMain}" Value="True"><Setter Property="Background" Value="{StaticResource Primary}" /><Setter Property="BorderBrush" Value="{StaticResource Primary}" /><Setter Property="Foreground" Value="White" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger></Style.Triggers></Style></Button.Style>
               </Button>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
-        </DockPanel>
+          <Button Content="{l:T options}" Visibility="{Binding Converter={StaticResource TaskActions}}" Style="{StaticResource LinkButton}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}" l:Attached.OpensMenu="True">
+            <Button.ContextMenu><ContextMenu ItemsSource="{Binding Converter={StaticResource TaskActions}, ConverterParameter=menu}"><ContextMenu.ItemContainerStyle><Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"><Setter Property="Header" Value="{Binding Text}" /><Setter Property="CommandParameter" Value="{Binding}" /><Setter Property="Command" Value="{Binding PlacementTarget.Tag.ActCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" /></Style></ContextMenu.ItemContainerStyle></ContextMenu></Button.ContextMenu>
+          </Button>
+        </WrapPanel>
       </StackPanel>
     </Border>
   </DataTemplate>
@@ -132,6 +135,15 @@
     <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="{StaticResource NavInk}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="13,0" /><Setter Property="MinHeight" Value="36" /><Setter Property="Margin" Value="0,1" /><Setter Property="FocusVisualStyle" Value="{StaticResource NavFocus}" />
     <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource NavHover}" /></Trigger></Style.Triggers>
   </Style>
+  <DataTemplate x:Key="NavEntry">
+              <Button x:Name="b" Style="{StaticResource NavButton}" ToolTip="{Binding Text}" ToolTipService.IsEnabled="{Binding DataContext.Collapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}}" AutomationProperties.Name="{Binding Text}" CommandParameter="{Binding Key}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                <DockPanel>
+                  <Path x:Name="i" DockPanel.Dock="Left" Style="{StaticResource Icon}" l:Attached.Icon="{Binding Icon}" />
+                  <Border DockPanel.Dock="Right" Background="{StaticResource NavAccent}" CornerRadius="9" MinWidth="20" Padding="5,1" VerticalAlignment="Center" Visibility="{Binding Badge, Converter={StaticResource Show}}"><TextBlock Text="{Binding Badge}" Foreground="{StaticResource Nav}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" /></Border>
+                  <TextBlock Text="{Binding Text}" Margin="12,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="{Binding DataContext.Collapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Show}, ConverterParameter=not}" />
+                </DockPanel></Button>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource NavActive}" /><Setter TargetName="b" Property="Foreground" Value="White" /><Setter TargetName="b" Property="FontWeight" Value="SemiBold" /><Setter TargetName="i" Property="Stroke" Value="{StaticResource NavAccent}" /></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate>
   <DataTemplate DataType="{x:Type l:Shell}">
     <Grid>
       <DockPanel>
@@ -144,16 +156,7 @@
             </DockPanel>
             <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource NavLine}" BorderThickness="0,1,0,0" Padding="10,8" Visibility="{Binding CanSwitchMode, Converter={StaticResource Show}}"><Button Style="{StaticResource NavButton}" Command="{Binding SwitchModeCommand}">
               <StackPanel Orientation="Horizontal"><Path><Path.Style><Style TargetType="Path" BasedOn="{StaticResource Icon}"><Setter Property="Data" Value="{StaticResource I.server}" /><Style.Triggers><DataTrigger Binding="{Binding AdminMode}" Value="True"><Setter Property="Data" Value="{StaticResource I.dashboard}" /></DataTrigger></Style.Triggers></Style></Path.Style></Path><TextBlock Margin="12,0,0,0" Visibility="{Binding Collapsed, Converter={StaticResource Show}, ConverterParameter=not}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="{l:T nav.admin}" /><Style.Triggers><DataTrigger Binding="{Binding AdminMode}" Value="True"><Setter Property="Text" Value="{l:T nav.dashboard}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel></Button></Border>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ScrollViewer.Resources><SolidColorBrush x:Key="ThumbFill" Color="#3B5872" /></ScrollViewer.Resources><ItemsControl ItemsSource="{Binding Menu}" Margin="10,0,10,4" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate><StackPanel>
-              <TextBlock Text="{Binding Group}" Foreground="{StaticResource NavMuted}" FontSize="12" Margin="12,9,0,2"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Group}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger><DataTrigger Binding="{Binding DataContext.Collapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-              <Button x:Name="b" Style="{StaticResource NavButton}" ToolTip="{Binding Text}" ToolTipService.IsEnabled="{Binding DataContext.Collapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}}" AutomationProperties.Name="{Binding Text}" CommandParameter="{Binding Key}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
-                <DockPanel>
-                  <Path x:Name="i" DockPanel.Dock="Left" Style="{StaticResource Icon}" l:Attached.Icon="{Binding Icon}" />
-                  <Border DockPanel.Dock="Right" Background="{StaticResource NavAccent}" CornerRadius="9" MinWidth="20" Padding="5,1" VerticalAlignment="Center" Visibility="{Binding Badge, Converter={StaticResource Show}}"><TextBlock Text="{Binding Badge}" Foreground="{StaticResource Nav}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" /></Border>
-                  <TextBlock Text="{Binding Text}" Margin="12,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="{Binding DataContext.Collapsed, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Show}, ConverterParameter=not}" />
-                </DockPanel></Button></StackPanel>
-              <DataTemplate.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource NavActive}" /><Setter TargetName="b" Property="Foreground" Value="White" /><Setter TargetName="b" Property="FontWeight" Value="SemiBold" /><Setter TargetName="i" Property="Stroke" Value="{StaticResource NavAccent}" /></DataTrigger></DataTemplate.Triggers>
-            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ScrollViewer.Resources><SolidColorBrush x:Key="ThumbFill" Color="#3B5872" /></ScrollViewer.Resources><StackPanel Margin="10,0,10,4"><ItemsControl ItemsSource="{Binding Menu}" ItemTemplate="{StaticResource NavEntry}" Focusable="False" /><Button Style="{StaticResource NavButton}" AutomationProperties.Name="{l:T nav.more}" ToolTip="{l:T nav.more}" ToolTipService.IsEnabled="{Binding Collapsed}" Margin="0,9,0,1" Command="{Binding ToggleMoreCommand}" Visibility="{Binding HasMore, Converter={StaticResource Show}}"><DockPanel><Path DockPanel.Dock="Left" Style="{StaticResource Icon}" Data="{StaticResource I.more}" /><TextBlock Text="{l:T nav.more}" Margin="12,0,6,0" VerticalAlignment="Center" Visibility="{Binding Collapsed, Converter={StaticResource Show}, ConverterParameter=not}" /></DockPanel></Button><ItemsControl ItemsSource="{Binding More}" ItemTemplate="{StaticResource NavEntry}" Focusable="False" Visibility="{Binding ShowMore, Converter={StaticResource Show}}" /></StackPanel></ScrollViewer>
           </DockPanel>
         </Border>
         <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,5">

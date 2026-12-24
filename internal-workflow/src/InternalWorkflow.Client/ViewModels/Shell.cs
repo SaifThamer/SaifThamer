@@ -11,10 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace InternalWorkflow.Client;
 
-public sealed partial class NavItem(string key, string icon, string? group = null) : ObservableObject
+public sealed partial class NavItem(string key, string icon) : ObservableObject
 {
-    /// <summary>The heading above the first entry of a group.</summary>
-    public string? Group => group is null ? null : L.T("nav.group." + group);
     public string Key { get; } = key;
     public string Icon { get; } = "I." + icon;
     public string Text => L.T("nav." + Key);
@@ -95,6 +93,11 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
     public IDialogs Dialogs { get; }
     public FileWork Files { get; }
     public ObservableCollection<NavItem> Menu { get; } = [];
+    /// <summary>Pages that are not needed every day. They stay folded until somebody asks for them.</summary>
+    public ObservableCollection<NavItem> More { get; } = [];
+    IEnumerable<NavItem> Entries => Menu.Concat(More);
+    [ObservableProperty] public partial bool ShowMore { get; set; }
+    public bool HasMore => More.Count > 0;
     public string UserName => State.User.FullName;
     public string UserDetail => string.Join(" - ", new[] { State.User.JobTitle, State.User.DepartmentName }.Where(x => !string.IsNullOrWhiteSpace(x)));
     public ContactDto? Me => State.Contacts.FirstOrDefault(c => c.Id == State.User.Id);
@@ -124,7 +127,14 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
         Collapsed = state.Settings.MenuCollapsed;
         AdminMode = _adminOnly = options.AdminMode;
     }
-    partial void OnCollapsedChanged(bool value) { State.Settings.MenuCollapsed = value; State.Settings.Save(); }
+    partial void OnCollapsedChanged(bool value) { if (!_fitting) { State.Settings.MenuCollapsed = value; State.Settings.Save(); } }
+    bool _narrow, _fitting;
+    /// <summary>In a small window the menu folds to icons to leave room for the work. The user's own choice comes back with the space.</summary>
+    public void Fit(double width)
+    {
+        if (width < 1100 == _narrow) return;
+        _narrow = !_narrow; _fitting = true; Collapsed = _narrow || State.Settings.MenuCollapsed; _fitting = false;
+    }
 
     // --- menu ---
     IEnumerable<(string Key, string Icon)> AdminPages => new (string Key, string Icon, string Permission)[]
@@ -133,7 +143,7 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
 
     void BuildMenu()
     {
-        Menu.Clear();
+        Menu.Clear(); More.Clear();
         if (AdminMode)
         {
             foreach (var (key, icon) in AdminPages) Menu.Add(new(key, icon));
@@ -143,28 +153,34 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
         else
         {
             Menu.Add(new("dashboard", "dashboard"));
-            Menu.Add(new("mine", "folder", "work")); Menu.Add(new("inbox", "inbox")); Menu.Add(new("outbox", "outbox")); Menu.Add(new("tasks", "tasks")); Menu.Add(new("workspace", "file"));
-            Menu.Add(new("chat", "chat", "people")); Menu.Add(new("notifications", "bell")); Menu.Add(new("contacts", "contacts"));
-            Menu.Add(new("search", "search", "follow"));
-            if (State.Has(Permissions.ReportsView)) Menu.Add(new("reports", "chart"));
-            if (State.Has(Permissions.TemplatesManage)) Menu.Add(new("templates", "flow"));
-            if (State.Has(Permissions.AuditView)) Menu.Add(new("audit", "history"));
+            Menu.Add(new("tasks", "tasks")); Menu.Add(new("mine", "folder")); Menu.Add(new("chat", "chat")); Menu.Add(new("notifications", "bell"));
+            More.Add(new("workspace", "file")); More.Add(new("contacts", "contacts"));
+            if (State.Has(Permissions.ReportsView)) More.Add(new("reports", "chart"));
+            if (State.Has(Permissions.TemplatesManage)) More.Add(new("templates", "flow"));
+            if (State.Has(Permissions.AuditView)) More.Add(new("audit", "history"));
         }
         Menu.Add(new("settings", "settings"));
-        OnPropertyChanged(nameof(Heading));
+        OnPropertyChanged(nameof(Heading)); OnPropertyChanged(nameof(HasMore));
     }
+    void Select(string key)
+    {
+        if (key is "inbox" or "outbox" or "search") key = "mine"; // lists within the transactions page
+        foreach (var m in Entries) m.IsSelected = m.Key == key;
+        ShowMore = More.Any(m => m.IsSelected);
+    }
+    [RelayCommand] void ToggleMore() => ShowMore = !ShowMore;
     [RelayCommand] void SwitchMode() { AdminMode = !AdminMode; BuildMenu(); Open(Menu[0].Key); _ = RefreshBadgesAsync(); }
 
     [RelayCommand]
     public void Open(string key)
     {
         _back.Clear();
-        foreach (var m in Menu) m.IsSelected = m.Key == key;
+        Select(key);
         Show(key switch
         {
             "dashboard" => Make<DashboardPage>(),
-            "mine" => Make<TransactionListPage>(TransactionBox.Mine), "inbox" => Make<TransactionListPage>(TransactionBox.Inbox),
-            "outbox" => Make<TransactionListPage>(TransactionBox.Outbox), "search" => Make<TransactionListPage>(TransactionBox.All),
+            "mine" or "search" => Make<TransactionListPage>(TransactionBox.All), "inbox" => Make<TransactionListPage>(TransactionBox.Inbox),
+            "outbox" => Make<TransactionListPage>(TransactionBox.Outbox),
             "tasks" => Make<TasksPage>(), "workspace" => Make<WorkspacePage>(), "chat" => Make<ChatPage>(), "notifications" => Make<NotificationsPage>(),
             "reports" => Make<ReportsPage>(), "contacts" => Make<ContactsPage>(), "templates" => Make<TemplatesPage>(), "audit" => Make<AuditPage>(),
             "server" => Make<ServerPage>(), "organization" => Make<OrganizationPage>(), "users" => Make<UsersPage>(), "roles" => Make<RolesPage>(),
@@ -182,7 +198,7 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
         var id = await State.Api.PostAsync<Guid>("conversations", start, retry: true);
         ShowConversation(id);
     });
-    public void ShowConversation(Guid id) { foreach (var m in Menu) m.IsSelected = m.Key == "chat"; _back.Clear(); var page = Make<ChatPage>(); page.InitialId = id; Show(page); }
+    public void ShowConversation(Guid id) { Select("chat"); _back.Clear(); var page = Make<ChatPage>(); page.InitialId = id; Show(page); }
     public void OpenNotification(NotificationDto n)
     {
         if (n.ConversationId is { } c && n.TransactionId is null) ShowConversation(c);
@@ -294,6 +310,8 @@ public sealed partial class Shell : ObservableObject, IAsyncDisposable
                 return Task.FromResult(Dialogs.Form($"{label}: {task.Title}", [new("note", L.T("reason"), FieldKind.Multiline) { Required = true }], v => Send(v.Text("note")), label, danger: action != TaskActions.Return));
             case TaskActions.Resend:
                 return Task.FromResult(Dialogs.Form($"{label}: {task.Title}", [new("note", L.T("a.resend.note"), FieldKind.Multiline)], v => Send(v.Optional("note")), label));
+            // Most people receive a task and start on it at once, so one button does both steps.
+            case TaskAction.Begin: return RunAsync(async () => { await State.Api.PostAsync($"tasks/{task.Id}/actions", new TaskActionRequest(TaskActions.Receive)); await State.Api.PostAsync($"tasks/{task.Id}/actions", new TaskActionRequest(TaskActions.Start)); });
             default: return RunAsync(() => Send(null));
         }
     }

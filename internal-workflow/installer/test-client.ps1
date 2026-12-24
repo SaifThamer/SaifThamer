@@ -130,29 +130,37 @@ try {
     $null = WaitFor 'تسجيل الدخول' Button
     Shot '1-login'
     SignInOnScreen $User $Password
-    $null = WaitFor 'لوحة التحكم'
+    $null = WaitFor 'المطلوب منك الآن'
     Start-Sleep 2
     Shot '2-dashboard'
     Check 'client signs in on Windows' $true
-    foreach ($page in 'معاملاتي', 'الوارد', 'الصادر', 'المهام', 'مساحة العمل', 'الدردشة', 'الإشعارات', 'البحث', 'التقارير', 'جهات الاتصال الداخلية') { Press $page; Start-Sleep -Milliseconds 700 }
-    Press 'معاملاتي'
+    foreach ($page in 'المهام', 'الدردشة', 'الإشعارات', 'المزيد', 'ملفاتي المفتوحة', 'التقارير', 'جهات الاتصال') { Press $page; Start-Sleep -Milliseconds 700 }
+    Press 'المعاملات'
+    foreach ($list in 'الواردة إلى قسمي', 'الصادرة من قسمي', 'معاملاتي', 'الكل') { (WaitFor $list ListItem).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 700 }
     $null = WaitFor $TransactionTitle
     Shot '3-transactions'
     Check 'pages open and show the transaction' (-not (Test-Path $errors))
 
     # A transaction from creation to acceptance. The colleague works over the network; the screen must follow by itself.
     Press 'معاملة جديدة'
-    EnterText 'عنوان المعاملة' 'مخطط شبكة الشوارع' 'معاملة جديدة'
-    Press 'حفظ' 'معاملة جديدة'
-    Press 'إرسال إلى الأقسام'
-    EnterText 'المهمة' 'تدقيق المخطط'
-    Choose 'القسم' 'نظم المعلومات'
-    Shot '4-send'
-    Press 'إرسال'
+    EnterText 'عنوان المعاملة' 'تدقيق المخطط' 'معاملة جديدة'
+    Choose 'إلى أي قسم؟' 'نظم المعلومات'
+    EnterText 'ما المطلوب منه؟' 'تدقيق مخطط شبكة الشوارع' 'معاملة جديدة'
+    Shot '4-create'
+    Press 'إنشاء المعاملة' 'معاملة جديدة'
     $null = WaitFor 'مرسلة'
     SignIn 'colleague' $Password
     $task = (Api GET 'tasks?scope=Department&openOnly=true&overdueOnly=false&page=1&size=20').items | Where-Object title -eq 'تدقيق المخطط'
-    Check 'the other department has the task' ([bool]$task)
+    Check 'one form creates the transaction and sends it' ([bool]$task -and $task.instructions -eq 'تدقيق مخطط شبكة الشوارع')
+    # A second task through the window for several tasks and steps.
+    Press 'إرسال إلى الأقسام'
+    EnterText 'المهمة' 'طباعة المخطط'
+    Choose 'القسم' 'نظم المعلومات'
+    Shot '4-send'
+    Press 'إرسال'
+    $end = (Get-Date).AddSeconds(20)
+    do { Start-Sleep 1; $second = (Api GET 'tasks?scope=Department&openOnly=true&overdueOnly=false&page=1&size=20').items | Where-Object title -eq 'طباعة المخطط' } until ($second -or (Get-Date) -gt $end)
+    Check 'further tasks are sent from the transaction page' ([bool]$second)
     $null = Api POST "tasks/$($task.id)/actions" @{ action = 'receive' }
     $null = WaitFor 'مستلمة'
     Check 'screen follows the work of the other department' $true
@@ -193,6 +201,16 @@ try {
     $null = WaitFor 'مقبولة'
     Shot '7-accepted'
     Check 'result is accepted on the screen' (-not (Test-Path $errors))
+
+    # The home page shows what waits for this person, and one button does the next step.
+    foreach ($action in 'receive', 'start', 'submit') { $null = Api POST "tasks/$($second.id)/actions" @{ action = $action; note = 'تمت الطباعة' } }
+    Press 'الرئيسية'
+    $null = WaitFor 'طباعة المخطط' Text
+    Shot '7-home'
+    Press 'قبول العمل'
+    $end = (Get-Date).AddSeconds(20)
+    do { Start-Sleep 1; $left = (Api GET 'tasks?scope=Department&openOnly=true&overdueOnly=false&page=1&size=20').items | Where-Object id -eq $second.id } until (-not $left -or (Get-Date) -gt $end)
+    Check 'home page finishes the next step with one button' (-not $left -and -not (Test-Path $errors))
 
     # A picture is chosen through the real Windows file dialog.
     $picture = "$Screenshots\input-picture.png"
