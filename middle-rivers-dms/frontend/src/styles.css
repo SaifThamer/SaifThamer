@@ -99,3 +99,8 @@ svg { flex: none }
   @page { size: A4 landscape; margin: 12mm } :root, [data-theme] { --bg: #fff; --surface: #fff; --surface-2: #f2f2f2; --text: #000; --muted: #444; --line: #bbb }
   .side, .top, .filters, .page-head, .live, .toasts, .call, .offline, .dialog-head .btn, .dialog-foot, .page-actions, .pager { display: none !important } .shell { display: block } .main > main { padding: 0 } .print-only { display: grid } .table-wrap { border: 0; overflow: visible } .table thead { display: table-header-group } .table tr { break-inside: avoid } .dialog { position: static; width: 100%; box-shadow: none; max-height: none } body:has(dialog[open]) main > :not(dialog) { display: none }
 }
+
+.more-menu { position: relative; display: inline-block } .more-list { position: absolute; top: calc(100% + 4px); inset-inline-end: 0; z-index: 25; min-width: 220px; display: grid; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow) } .more-list.from-start { inset-inline: 0 auto } .more-list .btn { justify-content: flex-start; width: 100% }
+.more-fields { border-top: 1px solid var(--line); padding-top: 8px } .more-fields > summary small { font-weight: 400 } .recipient-form .more-fields { margin-top: 10px }
+.side nav details > summary { padding: 7px 10px; margin: 6px 0 1px; border-radius: var(--r); font-weight: 400; opacity: .85 } .side nav details > summary:hover { background: rgb(255 255 255 / .06) }
+.stats > summary { padding: 10px 2px; font-size: 1.02rem } .stats { margin-top: 16px } .table-more { margin-top: 8px }

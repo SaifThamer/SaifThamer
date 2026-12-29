@@ -32,7 +32,12 @@ async function changePassword(page, current, next) {
   await page.getByLabel('تأكيد كلمة المرور الجديدة').fill(next)
   await page.getByRole('button', { name: 'حفظ كلمة المرور' }).click()
 }
-const go = (page, name) => page.locator('.side nav').getByRole('link', { name }).click()
+async function go(page, name) {
+  const link = page.locator('.side nav').getByRole('link', { name, includeHidden: true }).first()
+  await link.waitFor({ state: 'attached' })
+  if (!(await link.isVisible())) await page.locator('.side nav summary').click()
+  await link.click()
+}
 const shot = (page, name, opts = {}) => page.screenshot({ path: path.join(OUT, name + '.png'), ...opts })
 let n = 0
 async function step(title, f) {

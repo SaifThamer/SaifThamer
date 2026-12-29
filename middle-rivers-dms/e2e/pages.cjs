@@ -22,9 +22,11 @@ const check = async (p, name) => { const b = await overflow(p); assert(b.length 
       await admin.getByRole('button', { name: 'حذف البيانات التجريبية' }).waitFor({ timeout: 20_000 })
       await shot(admin, '20-settings', { fullPage: true })
     })
-    await step('لوحة المتابعة', async () => { await std.reload(); await std.locator('.chart path').first().waitFor(); await std.locator('.chart svg').hover(); await std.locator('.tip').waitFor(); await shot(std, '21-dashboard'); await check(std, 'dashboard') })
+    await step('لوحة المتابعة', async () => { await std.reload(); await std.locator('.focus').waitFor(); await std.waitForTimeout(300); await shot(std, '21-home'); await std.getByText('الأرقام والإحصاءات').click(); await std.locator('.chart path').first().waitFor(); await std.locator('.chart svg').hover(); await std.locator('.tip').waitFor(); await shot(std, '21-dashboard'); await check(std, 'dashboard') })
     await step('الوارد مع الفلاتر والفرز', async () => {
       await go(std, 'الوارد'); await std.locator('.table tbody tr').first().waitFor(); await shot(std, '22-incoming'); await check(std, 'incoming')
+      await std.getByRole('button', { name: 'عرض كل الأعمدة' }).click(); await std.getByRole('columnheader', { name: 'القسم المحيل' }).waitFor(); await std.getByRole('button', { name: 'عرض الأعمدة الأساسية' }).click()
+      await std.getByRole('button', { name: 'فلاتر أخرى' }).click(); await std.getByLabel('الأهمية').waitFor()
       await std.getByRole('button', { name: 'رقم المعاملة' }).click(); await std.locator('th[aria-sort=descending]').first().waitFor()
       await std.getByLabel('الحالة').selectOption('late'); await std.waitForURL(/late=true/)
     })
@@ -83,7 +85,7 @@ const check = async (p, name) => { const b = await overflow(p); assert(b.length 
       assert((await std.locator('.msg').filter({ hasText: text }).count()) === 1, 'تكررت الرسالة')
     })
     await step('الوضع الداكن والشاشات الصغيرة', async () => {
-      await std.getByRole('button', { name: 'الوضع الداكن' }).click(); await go(std, 'لوحة المتابعة'); await std.locator('.chart path').first().waitFor(); await shot(std, '40-dark-dashboard')
+      await std.getByRole('button', { name: 'الحساب', exact: true }).click(); await shot(std, '39-account'); await std.getByRole('button', { name: 'الوضع الداكن' }).click(); await go(std, 'لوحة المتابعة'); await std.locator('.chart path').first().waitFor(); await shot(std, '40-dark-dashboard')
       await go(std, 'الوارد'); await std.locator('.table tbody tr').first().click(); await std.locator('.tx-grid').waitFor(); await std.waitForTimeout(600); await shot(std, '41-dark-tx')
       for (const [w, h] of [[1280, 720], [1024, 768], [390, 844]]) { await std.setViewportSize({ width: w, height: h }); for (const u of ['/', '/incoming', '/referrals', '/search', '/chat', '/reports', '/calls']) { await std.goto(BASE + u); await std.getByRole('heading').first().waitFor(); await std.waitForTimeout(120); await check(std, `${w}${u}`) } }
       await std.goto(BASE); await std.locator('.focus').waitFor(); await shot(std, '42-phone')

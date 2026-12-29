@@ -7,7 +7,7 @@ import { Uploader } from '../files'
 import { conf, confOrder, fromLocalInput, priority, toLocalInput, today } from '../labels'
 import { useMe } from '../session'
 import type { Conf, Coord, Priority, Tx } from '../types'
-import { Alert, Button, Dialog, Field, useToast } from '../ui'
+import { Alert, Button, Dialog, Field, MoreFields, useToast } from '../ui'
 
 const useLookups = () => useQuery({ queryKey: ['lookups'], queryFn: () => get<{ categories: string[]; parties: string[] }>('/lookups'), staleTime: 60_000 }).data
 export const uuid = () => crypto.randomUUID()
@@ -48,17 +48,19 @@ export function IncomingForm({ onClose }: { onClose: () => void }) {
         <Field label="رقم الكتاب" required><input autoFocus required maxLength={60} value={f.number} onChange={on('number')} /></Field>
         <Field label="الجهة المرسلة" required><input required list="parties" maxLength={200} value={f.party} onChange={on('party')} /></Field>
         <Field label="تاريخ الكتاب" required><input type="date" required max={today()} value={f.bookDate} onChange={on('bookDate')} /></Field>
-        <Field label="تاريخ الاستلام" required><input type="date" required max={today()} value={f.receivedDate} onChange={on('receivedDate')} /></Field>
+        <Field label="الموعد النهائي للإنجاز"><input type="datetime-local" value={f.deadline} onChange={on('deadline')} /></Field>
         <Field label="موضوع الكتاب" required wide><input required maxLength={500} value={f.subject} onChange={on('subject')} /></Field>
+        <div className="wide field"><span className="field-label">الكتاب الأصلي والمرفقات</span><Uploader onChange={(ids, busy) => setFiles({ ids, busy })} /></div>
+        <MoreFields hint={`(الأهمية: ${priority[f.priority]}، السرية: ${conf[f.confidentiality]}، الاستلام: ${f.receivedDate === today() ? 'اليوم' : f.receivedDate})`}>
+        <Field label="تاريخ الاستلام" required><input type="date" required max={today()} value={f.receivedDate} onChange={on('receivedDate')} /></Field>
         <Field label="التصنيف"><input list="categories" maxLength={100} value={f.category} onChange={on('category')} /></Field>
         <Field label="الكلمات المفتاحية"><input maxLength={500} value={f.keywords} onChange={on('keywords')} /></Field>
         <Field label="درجة الأهمية"><PrioritySelect value={f.priority} onChange={v => setF({ ...f, priority: v })} /></Field>
         <Field label="درجة السرية" hint={`تخويل قسمكم: ${conf[me.unit.clearance]}`}><ConfSelect max={me.unit.clearance} value={f.confidentiality} onChange={v => setF({ ...f, confidentiality: v })} /></Field>
-        <Field label="الموعد النهائي للإنجاز"><input type="datetime-local" value={f.deadline} onChange={on('deadline')} /></Field>
         <label className="check"><input type="checkbox" checked={f.needsReferral} onChange={e => setF({ ...f, needsReferral: e.target.checked })} />يحتاج إلى إحالة لقسم آخر</label>
         <Field label="الملاحظات" wide><textarea rows={3} value={f.notes} onChange={on('notes')} /></Field>
-        <div className="wide field"><span className="field-label">الكتاب الأصلي والمرفقات</span><Uploader onChange={(ids, busy) => setFiles({ ids, busy })} /></div>
         <details className="wide"><summary>إضافة إحداثيات للموقع{coords.length > 0 && ` (${coords.length})`}</summary><CoordEditor value={coords} onChange={setCoords} /></details>
+        </MoreFields>
       </form>
       <datalist id="parties">{look?.parties.map(p => <option key={p} value={p} />)}</datalist><datalist id="categories">{look?.categories.map(p => <option key={p} value={p} />)}</datalist>
     </Dialog>
@@ -87,9 +89,11 @@ export function OutgoingForm({ onClose, tx }: { onClose: () => void; tx?: Tx }) 
         <Field label="تاريخ الكتاب" required><input type="date" required value={f.bookDate} onChange={on('bookDate')} /></Field>
         <Field label="الجهة الموجه إليها" required wide><input required list="parties" maxLength={200} value={f.party} onChange={on('party')} /></Field>
         <Field label="الموضوع" required wide><input required maxLength={500} value={f.subject} onChange={on('subject')} /></Field>
+        <div className="wide field"><span className="field-label">المستندات</span><Uploader onChange={(ids, busy) => setFiles({ ids, busy })} /></div>
+        <MoreFields hint={link ? undefined : `(الأهمية: ${priority[f.priority]}، السرية: ${conf[f.confidentiality]})`}>
         {!link && <><Field label="درجة الأهمية"><PrioritySelect value={f.priority} onChange={v => setF({ ...f, priority: v })} /></Field><Field label="درجة السرية"><ConfSelect max={me.unit.clearance} value={f.confidentiality} onChange={v => setF({ ...f, confidentiality: v })} /></Field></>}
         <Field label="الملاحظات" wide><textarea rows={3} value={f.notes} onChange={on('notes')} /></Field>
-        <div className="wide field"><span className="field-label">المستندات</span><Uploader onChange={(ids, busy) => setFiles({ ids, busy })} /></div>
+        </MoreFields>
       </form>
       <datalist id="parties">{look?.parties.map(p => <option key={p} value={p} />)}</datalist>
     </Dialog>

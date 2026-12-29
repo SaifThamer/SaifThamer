@@ -8,7 +8,7 @@ import { canPreview, FileRow, FileViewer, Uploader } from '../files'
 import { conf, date, dateTime, fromLocalInput, ltr, mode, relative, toLocalInput } from '../labels'
 import { useCan, useMe } from '../session'
 import type { Attachment, Coord, RecAction, Recipient, Tx } from '../types'
-import { ActionDialog, Alert, Button, ConfTag, Dialog, Empty, Field, PriorityTag, Query, RecBadge, TxBadge, useRun, useToast } from '../ui'
+import { ActionDialog, Alert, Button, ConfTag, Dialog, Empty, Field, MoreMenu, PriorityTag, Query, RecBadge, TxBadge, useRun, useToast } from '../ui'
 import { EditTxForm, OutgoingForm } from './BookForms'
 import { ReferralForm } from './ReferralForm'
 
@@ -29,6 +29,8 @@ const actions: Record<RecAction, { label: string; title: string; field?: string;
 const recipientActions: Partial<Record<Recipient['status'], RecAction[]>> = {
   Sent: ['Receive', 'RequestInfo', 'Reject'], Received: ['Start', 'Complete', 'RequestInfo', 'Return'], InProgress: ['Complete', 'RequestInfo', 'Return'], InfoRequested: ['Return'],
 }
+/** ما يظهر زراً مباشراً لدى القسم المستلم؛ والباقي في «إجراء آخر». */
+const main: RecAction[] = ['Receive', 'Start', 'Complete']
 const senderActions = (r: Recipient): RecAction[] => [...(r.status === 'InfoRequested' ? ['ProvideInfo' as const] : []), ...(['Returned', 'Rejected', 'Completed'].includes(r.status) ? ['Reissue' as const] : []), ...(!resolved.includes(r.status) ? ['Cancel' as const] : [])]
 
 /** مراحل التسليم الخمس متمايزة: وصول الملف إلى الجهاز ليس استلاماً رسمياً. */
@@ -92,6 +94,7 @@ function View({ t }: { t: Tx }) {
   const [act, setAct] = useState<{ r: Recipient; action: RecAction } | null>(null)
   const [extend, setExtend] = useState<Recipient | null>(null)
   const [preview, setPreview] = useState<Attachment | null>(null)
+  const [allHistory, setAllHistory] = useState(false)
   const closed = t.status === 'Completed' || t.status === 'Archived'
   const mine = t.recipients.filter(r => r.unitId === me.unit.id && r.status in recipientActions)
   const replaced = useMemo(() => new Set(t.attachments.map(a => a.previousVersionId)), [t.attachments])
@@ -132,20 +135,25 @@ function View({ t }: { t: Tx }) {
         <div className="tx-title"><p><bdi className="mono">{t.number}</bdi><TxBadge status={t.status} late={t.late} /><ConfTag value={t.confidentiality} always />{t.priority !== 'Normal' && <PriorityTag value={t.priority} />}{t.isDemo && <span className="tag">بيانات تجريبية</span>}</p><h1>{t.subject}</h1></div>
         <div className="page-actions">
           {t.can.refer && <Button kind={mine.length ? 'plain' : 'primary'} icon={<Send size={16} />} onClick={() => setOpen('refer')}>إحالة</Button>}
-          {can('chat.use') && <Button icon={<MessageSquare size={16} />} onClick={() => run(async () => nav('/chat/' + (await post(`/transactions/${t.id}/conversation`)).id))}>المحادثة</Button>}
           {t.can.outgoing && <Button icon={<BookUp size={16} />} onClick={() => setOpen('outgoing')}>كتاب صادر</Button>}
-          {t.can.attach && <Button icon={<FilePlus2 size={16} />} onClick={() => setOpen('note')}>ملاحظة أو ملف</Button>}
-          {t.can.edit && <Button icon={<Pencil size={16} />} onClick={() => setOpen('edit')}>تعديل</Button>}
           {t.can.close && <Button icon={<Lock size={16} />} onClick={() => setOpen('close')}>إغلاق</Button>}
-          {t.can.reopen && <Button icon={<RotateCcw size={16} />} onClick={() => setOpen('reopen')}>إعادة فتح</Button>}
           {t.can.archive && <Button icon={<Archive size={16} />} onClick={() => setOpen('archive')}>أرشفة</Button>}
+          {(can('chat.use') || t.can.attach || t.can.edit || t.can.reopen) && <MoreMenu label="المزيد">
+            {t.can.attach && <Button kind="quiet" icon={<FilePlus2 size={16} />} onClick={() => setOpen('note')}>ملاحظة أو ملف</Button>}
+            {can('chat.use') && <Button kind="quiet" icon={<MessageSquare size={16} />} onClick={() => run(async () => nav('/chat/' + (await post(`/transactions/${t.id}/conversation`)).id))}>المحادثة</Button>}
+            {t.can.edit && <Button kind="quiet" icon={<Pencil size={16} />} onClick={() => setOpen('edit')}>تعديل</Button>}
+            {t.can.reopen && <Button kind="quiet" icon={<RotateCcw size={16} />} onClick={() => setOpen('reopen')}>إعادة فتح</Button>}
+          </MoreMenu>}
         </div>
       </header>
 
       {!closed && mine.map(r => (
         <section key={r.id} className="my-task" aria-label="المطلوب من قسمكم">
           <div className="grow"><h2>المطلوب من {me.unit.name}</h2><p>{r.requirement}</p><small className={r.deadline && new Date(r.deadline) < new Date() ? 'text-late' : 'muted'}>من {t.referrals.find(x => x.id === r.referralId)?.fromUnit} · {r.deadline ? `الموعد ${dateTime(r.deadline)} (${relative(r.deadline)})` : 'بلا موعد نهائي'}</small></div>
-          <div className="row"><RecBadge status={r.status} />{can('tx.refer') && buttons(r, recipientActions[r.status]!)}{can('tx.refer') && ['Received', 'InProgress'].includes(r.status) && <Button onClick={() => setSub(r)}>إحالة فرعية</Button>}</div>
+          <div className="row"><RecBadge status={r.status} />{can('tx.refer') && <>{buttons(r, recipientActions[r.status]!.filter(a => main.includes(a)))}<MoreMenu label="إجراء آخر">
+            {['Received', 'InProgress'].includes(r.status) && <Button kind="quiet" onClick={() => setSub(r)}>إحالة فرعية</Button>}
+            {recipientActions[r.status]!.filter(a => !main.includes(a)).map(a => <Button key={a} kind="quiet" className={actions[a].danger ? 'text-danger' : ''} onClick={() => perform(r, a)}>{actions[a].label}</Button>)}
+          </MoreMenu></>}</div>
         </section>
       ))}
 
@@ -180,7 +188,8 @@ function View({ t }: { t: Tx }) {
           <section className="panel"><h2>{original ? <span dir="auto">{original.fileName}</span> : 'المرفق الأصلي'}</h2>{original ? <FileViewer file={original} /> : <Empty title="لا يوجد ملف قابل للمعاينة">تُعاين ملفات PDF والصور والخرائط هنا، وتُنزل بقية الأنواع.</Empty>}</section>
           <section className="panel">
             <h2><History size={17} aria-hidden /> سجل الحركات</h2>
-            <ol className="timeline">{[...t.history].reverse().map(h => <li key={h.id}><p>{ltr(h.summary)}</p>{h.changes && <pre>{h.changes}</pre>}<small className="muted">{dateTime(h.at)} · {h.unit ?? 'النظام'}{h.device && ` · ${h.device}`}{h.ip && <> · <bdi dir="ltr">{h.ip}</bdi></>}</small></li>)}</ol>
+            <ol className="timeline">{[...t.history].reverse().slice(0, allHistory ? undefined : 4).map(h => <li key={h.id}><p>{ltr(h.summary)}</p>{h.changes && <pre>{h.changes}</pre>}<small className="muted">{dateTime(h.at)} · {h.unit ?? 'النظام'}{h.device && ` · ${h.device}`}{h.ip && <> · <bdi dir="ltr">{h.ip}</bdi></>}</small></li>)}</ol>
+            {t.history.length > 4 && <button className="link" onClick={() => setAllHistory(!allHistory)}>{allHistory ? 'عرض آخر الحركات فقط' : `عرض كل الحركات (${t.history.length})`}</button>}
           </section>
         </aside>
       </div>

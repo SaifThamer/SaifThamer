@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Info, LoaderCircle, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, LoaderCircle, X } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { conf, ltr, priority, recStatus, txStatus } from './labels'
 import type { Conf, Priority, RecStatus, TxStatus } from './types'
@@ -139,4 +139,34 @@ export function useRun() {
     try { await f(); if (ok) toast(ok); return true } catch (e) { toast((e as Error).message, 'error'); return false } finally { setBusy(false) }
   }
   return { busy, run }
+}
+
+/** اختيار عرض يُحفظ على هذا الجهاز. */
+export function useStored(key: string, initial = false) {
+  const [v, setV] = useState(() => { const s = localStorage.getItem(key); return s === null ? initial : s === '1' })
+  return [v, (n: boolean) => { localStorage.setItem(key, n ? '1' : '0'); setV(n) }] as const
+}
+
+/** خانات غير لازمة في العمل المعتاد. تُفتح وحدها إن كانت إحداها غير صحيحة كي لا يتوقف الحفظ بلا سبب ظاهر. */
+export const MoreFields = ({ title = 'خيارات إضافية', hint, children }: { title?: string; hint?: string; children: ReactNode }) => (
+  <details className="wide more-fields" onInvalidCapture={e => { e.currentTarget.open = true }}><summary>{title}{hint && <small className="muted"> {hint}</small>}</summary><div className="form-grid">{children}</div></details>
+)
+
+/** زر يفتح قائمة الإجراءات الأقل استعمالاً. */
+export function MoreMenu({ label, icon, kind, children }: { label: string; icon?: ReactNode; kind?: 'plain' | 'quiet'; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const [fromStart, setFromStart] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const f = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', f); document.addEventListener('keydown', f)
+    return () => { document.removeEventListener('pointerdown', f); document.removeEventListener('keydown', f) }
+  }, [open])
+  return (
+    <div className="more-menu" ref={box}>
+      <Button kind={kind} icon={icon} aria-expanded={open} onClick={() => { setFromStart(box.current!.getBoundingClientRect().left + 240 > innerWidth); setOpen(!open) }}>{label}<ChevronDown size={15} aria-hidden /></Button>
+      {open && <div className={`more-list ${fromStart ? 'from-start' : ''}`} onClick={() => setOpen(false)}>{children}</div>}
+    </div>
+  )
 }

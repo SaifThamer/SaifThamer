@@ -48,6 +48,11 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
       await d.getByLabel('رقم الكتاب').fill('م/1254')
       await d.getByLabel('الجهة المرسلة').fill('وزارة الموارد المائية')
       await d.getByLabel('موضوع الكتاب').fill('مسح مقاطع مشروع ري الدجيلة')
+      // خانة غير صحيحة داخل قسم مطوي يجب أن تظهر، لا أن يتوقف الحفظ بصمت
+      await d.getByText('خيارات إضافية').click(); await d.getByLabel('تاريخ الاستلام').fill(''); await d.getByText('خيارات إضافية').click()
+      await shot(std, '04-incoming-simple')
+      await d.getByRole('button', { name: 'تسجيل الكتاب' }).click(); await d.getByLabel('تاريخ الاستلام').waitFor()
+      await d.getByLabel('تاريخ الاستلام').fill(await d.getByLabel('تاريخ الكتاب').inputValue())
       await d.getByLabel('درجة الأهمية').selectOption('Urgent')
       await d.getByLabel('الموعد النهائي للإنجاز').fill(new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 16))
       await d.locator('input[type=file]').setInputFiles(pdf)
@@ -88,7 +93,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
       assert((await done.count()) === 5, 'مراحل التسليم')
     })
     await step('طلب معلومات والرد عليه', async () => {
-      await gis.locator('.my-task').getByRole('button', { name: 'طلب معلومات' }).click()
+      await gis.locator('.my-task').getByRole('button', { name: 'إجراء آخر' }).click(); await gis.locator('.my-task').getByRole('button', { name: 'طلب معلومات' }).click()
       await gis.getByLabel('المعلومات المطلوبة').fill('ما عدد المقاطع المطلوبة؟')
       await gis.getByRole('dialog').getByRole('button', { name: 'طلب معلومات' }).click()
       await std.getByRole('button', { name: 'تزويد المعلومات' }).click()
@@ -117,7 +122,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
       await shot(std, '07-transaction', { fullPage: true })
     })
     await step('محادثة المعاملة مع حالتي الوصول والقراءة', async () => {
-      await std.getByRole('button', { name: 'المحادثة', exact: true }).click()
+      await std.locator('.tx-head').getByRole('button', { name: 'المزيد' }).click(); await shot(std, '07-more-menu'); await std.getByRole('button', { name: 'المحادثة', exact: true }).click()
       await std.getByLabel('نص الرسالة').fill('شكراً، وصلت الخريطة')
       await std.getByRole('button', { name: 'إرسال', exact: true }).click()
       await std.getByLabel('وصلت', { exact: true }).waitFor()

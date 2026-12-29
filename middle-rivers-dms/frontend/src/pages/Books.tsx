@@ -6,7 +6,7 @@ import { get, qs } from '../api'
 import { date, relative, txStatus } from '../labels'
 import { useCan } from '../session'
 import type { BookRow, Page } from '../types'
-import { Button, ConfTag, Empty, PageHead, Pager, PriorityTag, Query, RecBadge, Tabs, TxBadge } from '../ui'
+import { Button, ConfTag, Empty, PageHead, Pager, PriorityTag, Query, RecBadge, Tabs, TxBadge, useStored } from '../ui'
 import { IncomingForm, OutgoingForm } from './BookForms'
 
 export function useParams2() {
@@ -30,28 +30,30 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
 
 export function BooksTable({ data, sort, onSort, party }: { data: Page<BookRow>; sort: string; onSort: (s: string) => void; party: string }) {
   const nav = useNavigate()
+  const [all, setAll] = useStored('dms-columns')
   const [key, asc] = [sort.replace('-', ''), !sort.startsWith('-') && sort !== '']
   const Th = ({ id, children }: { id: string; children: string }) => <th aria-sort={key === id ? (asc ? 'ascending' : 'descending') : undefined}><button onClick={() => onSort(key === id && !asc ? id : '-' + id)}>{children}<ArrowDownUp size={13} aria-hidden className={key === id ? 'on' : ''} /></button></th>
   return (
-    <div className="table-wrap">
+    <><div className="table-wrap">
       <table className="table rows-link">
-        <thead><tr><th>ت</th><Th id="number">رقم المعاملة</Th><th>رقم الكتاب</th><Th id="date">تاريخه</Th><Th id="party">{party}</Th><th className="col-main">الموضوع</th><th>القسم المحيل</th><Th id="received">تاريخ الاستلام</Th><th>الحالة</th><Th id="updated">آخر تحديث</Th><th><span className="sr">الإجراءات</span></th></tr></thead>
+        <thead><tr>{all && <th>ت</th>}<Th id="number">رقم المعاملة</Th><th>رقم الكتاب</th><Th id="date">تاريخه</Th><Th id="party">{party}</Th><th className="col-main">الموضوع</th>{all && <><th>القسم المحيل</th><Th id="received">تاريخ الاستلام</Th></>}<th>الحالة</th>{all && <Th id="updated">آخر تحديث</Th>}<th><span className="sr">الإجراءات</span></th></tr></thead>
         <tbody>
           {data.items.map((b, i) => (
             <tr key={b.bookId} className={b.late ? 'is-late' : ''} onClick={() => nav(`/tx/${b.transactionId}`)}>
-              <td className="muted">{(data.page - 1) * data.size + i + 1}</td>
+              {all && <td className="muted">{(data.page - 1) * data.size + i + 1}</td>}
               <td className="nowrap"><bdi>{b.txNumber}</bdi></td><td className="nowrap"><bdi>{b.number}</bdi></td><td className="nowrap">{date(b.bookDate)}</td><td>{b.party}</td>
-              <td className="col-main"><span className="subject">{b.subject}</span><span className="sub-tags"><ConfTag value={b.confidentiality} />{b.priority !== 'Normal' && <PriorityTag value={b.priority} />}{b.attachments > 0 && <span className="muted"><Paperclip size={12} aria-hidden /> {b.attachments}</span>}{b.referred.length > 0 && b.isOwner && <span className="muted">لدى: {b.referred.join('، ')}</span>}</span></td>
-              <td>{b.mine?.fromUnit ?? <span className="muted">{b.isOwner ? 'تسجيل قسمنا' : b.owner}</span>}</td>
-              <td className="nowrap">{date(b.mine ? b.mine.receivedAt : b.receivedDate)}</td>
+              <td className="col-main"><span className="subject">{b.subject}</span><span className="sub-tags">{!all && b.mine && <span className="muted">من {b.mine.fromUnit}</span>}<ConfTag value={b.confidentiality} />{b.priority !== 'Normal' && <PriorityTag value={b.priority} />}{b.attachments > 0 && <span className="muted"><Paperclip size={12} aria-hidden /> {b.attachments}</span>}{b.referred.length > 0 && b.isOwner && <span className="muted">لدى: {b.referred.join('، ')}</span>}</span></td>
+              {all && <><td>{b.mine?.fromUnit ?? <span className="muted">{b.isOwner ? 'تسجيل قسمنا' : b.owner}</span>}</td>
+              <td className="nowrap">{date(b.mine ? b.mine.receivedAt : b.receivedDate)}</td></>}
               <td><TxBadge status={b.status} late={b.late} />{b.mine && <div className="mine">لدينا: <RecBadge status={b.mine.status} /></div>}</td>
-              <td className="nowrap muted">{relative(b.updatedAt)}</td>
+              {all && <td className="nowrap muted">{relative(b.updatedAt)}</td>}
               <td><Button onClick={e => { e.stopPropagation(); nav(`/tx/${b.transactionId}`) }}>فتح</Button></td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+    <button className="link table-more" onClick={() => setAll(!all)}>{all ? 'عرض الأعمدة الأساسية' : 'عرض كل الأعمدة'}</button></>
   )
 }
 
@@ -60,6 +62,7 @@ export function BooksPage({ direction, archive }: { direction?: 'Incoming' | 'Ou
   const can = useCan()
   const [form, setForm] = useState(false)
   const incoming = direction === 'Incoming'
+  const [more, setMore] = useState(!!(p.priority || p.from || p.to))
   const sort = p.sort ?? '-updated'
   const query = { direction, scope: p.scope, q: p.q, status: archive ? 'Archived' : p.status, late: p.late, priority: p.priority, from: p.from, to: p.to, sort: sort.replace('-', ''), asc: !sort.startsWith('-'), page: p.page, size: 25 }
   const q = useQuery({ queryKey: ['books', query], queryFn: () => get<Page<BookRow>>('/books' + qs(query)), placeholderData: x => x })
@@ -73,8 +76,8 @@ export function BooksPage({ direction, archive }: { direction?: 'Incoming' | 'Ou
         {!archive && <Tabs value={p.scope ?? ''} onChange={v => set({ scope: v })} items={[{ id: '', label: 'الكل' }, { id: 'own', label: 'سجلها قسمنا' }, { id: 'referred', label: 'محالة إلينا' }]} />}
         <SearchBox value={p.q ?? ''} onChange={v => set({ q: v })} placeholder="رقم، موضوع، جهة، كلمة مفتاحية" />
         {!archive && <select aria-label="الحالة" value={p.late ? 'late' : p.status ?? ''} onChange={e => set(e.target.value === 'late' ? { late: 'true', status: '' } : { status: e.target.value, late: '' })}><option value="">كل الحالات</option><option value="open">المفتوحة فقط</option><option value="late">المتأخرة</option>{Object.entries(txStatus).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
-        <select aria-label="الأهمية" value={p.priority ?? ''} onChange={e => set({ priority: e.target.value })}><option value="">كل درجات الأهمية</option><option value="Urgent">عاجل</option><option value="High">مهم</option><option value="Normal">اعتيادي</option></select>
-        <label className="inline">من<input type="date" value={p.from ?? ''} onChange={e => set({ from: e.target.value })} /></label><label className="inline">إلى<input type="date" value={p.to ?? ''} onChange={e => set({ to: e.target.value })} /></label>
+        {more ? <><select aria-label="الأهمية" value={p.priority ?? ''} onChange={e => set({ priority: e.target.value })}><option value="">كل درجات الأهمية</option><option value="Urgent">عاجل</option><option value="High">مهم</option><option value="Normal">اعتيادي</option></select>
+        <label className="inline">من<input type="date" value={p.from ?? ''} onChange={e => set({ from: e.target.value })} /></label><label className="inline">إلى<input type="date" value={p.to ?? ''} onChange={e => set({ to: e.target.value })} /></label></> : <Button kind="quiet" onClick={() => setMore(true)}>فلاتر أخرى</Button>}
         {filtered && <Button kind="quiet" onClick={() => set({ q: '', status: '', late: '', priority: '', from: '', to: '', scope: '' })}>مسح الفلاتر</Button>}
       </div>
       <Query q={q}>{d => d.items.length === 0

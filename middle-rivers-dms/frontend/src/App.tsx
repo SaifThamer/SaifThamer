@@ -26,7 +26,7 @@ import { RealtimeProvider, useRt } from './realtime'
 import { SessionProvider, signOut, useCan, useMe, useMeQuery } from './session'
 import { applyTheme, currentTheme } from './theme'
 import type { Conversation, Notice } from './types'
-import { Button, Dialog, Empty, Loading, PriorityTag, useRun } from './ui'
+import { Button, Dialog, Empty, Loading, MoreMenu, PriorityTag, useRun, useStored } from './ui'
 
 export function App() {
   const me = useMeQuery()
@@ -57,6 +57,7 @@ function Shell() {
   const chats = useQuery({ queryKey: ['conversations'], queryFn: () => get<Conversation[]>('/conversations'), enabled: can('chat.use') }).data
   const unread = chats?.reduce((s, c) => s + c.unread, 0)
   const s = { size: 18, 'aria-hidden': true } as const
+  const [more, setMore] = useStored('dms-nav-more')
   const toggleTheme = () => { const t = theme === 'dark' ? 'light' : 'dark'; applyTheme(t, true); setTheme(t) }
   const logout = () => run(async () => { await post('/auth/logout'); signOut(qc); nav('/') })
   const admin = [
@@ -64,6 +65,11 @@ function Shell() {
     can('admin.devices') && item('/admin/devices', <Monitor {...s} />, 'الأجهزة والجلسات'), can('admin.backup') && item('/admin/backup', <Database {...s} />, 'النسخ الاحتياطي'),
     can('admin.monitor') && item('/admin/health', <HeartPulse {...s} />, 'مراقبة الخادم'), can('admin.audit') && item('/admin/audit', <ScrollText {...s} />, 'سجل التدقيق'), can('admin.settings') && item('/admin/settings', <Settings {...s} />, 'الإعدادات'),
   ].filter(Boolean)
+  const extra = [
+    daily && item('/search', <Search {...s} />, 'البحث المركزي'), daily && item('/archive', <Archive {...s} />, 'الأرشيف'), daily && item('/gis', <Map {...s} />, 'الإحداثيات والخرائط'),
+    can('call.use') && me.callsEnabled && item('/calls', <Phone {...s} />, 'المكالمات'), (can('reports.own') || can('reports.all')) && item('/reports', <ChartColumn {...s} />, 'التقارير'),
+  ].filter(Boolean)
+  const inExtra = ['/search', '/archive', '/gis', '/calls', '/reports'].some(p => loc.pathname.startsWith(p))
   return (
     <div className="shell">
       <aside className={`side ${menu ? 'open' : ''}`}>
@@ -72,11 +78,9 @@ function Shell() {
           {item('/', <Gauge {...s} />, 'لوحة المتابعة')}
           {daily && <>
             {item('/incoming', <BookDown {...s} />, 'الوارد')}{item('/outgoing', <BookUp {...s} />, 'الصادر')}{item('/referrals', <ClipboardList {...s} />, 'الإحالات الداخلية', tasks, true)}
-            {item('/search', <Search {...s} />, 'البحث المركزي')}{item('/archive', <Archive {...s} />, 'الأرشيف')}{item('/gis', <Map {...s} />, 'الإحداثيات والخرائط')}
           </>}
           {can('chat.use') && item('/chat', <MessageSquare {...s} />, 'المحادثات', unread)}
-          {can('call.use') && me.callsEnabled && item('/calls', <Phone {...s} />, 'المكالمات')}
-          {(can('reports.own') || can('reports.all')) && item('/reports', <ChartColumn {...s} />, 'التقارير')}
+          {daily && extra.length > 0 ? <details open={more || inExtra}><summary onClick={e => { e.preventDefault(); if (!inExtra) setMore(!more) }}>المزيد</summary>{extra}</details> : extra}
           {admin.length > 0 && <><h3>إدارة النظام</h3>{admin}</>}
         </nav>
         <footer>الإصدار {me.version}</footer>
@@ -89,11 +93,13 @@ function Shell() {
           <span className={`server ${rt.state}`} title={`${me.device} — ${me.ip}`}><i />{{ online: 'متصل بالخادم', offline: 'انقطع الاتصال', connecting: 'جارٍ الاتصال' }[rt.state]}</span>
           <span className="grow" />
           {daily && <form className="quick" onSubmit={e => { e.preventDefault(); nav('/search?q=' + encodeURIComponent(new FormData(e.currentTarget).get('q') as string)) }}><Search size={16} aria-hidden /><input name="q" type="search" placeholder="رقم كتاب، موضوع، جهة" aria-label="بحث سريع" /></form>}
-          <Button kind="quiet" icon={rt.sound ? <Volume2 size={18} /> : <BellOff size={18} />} aria-pressed={rt.sound} aria-label="التنبيه الصوتي" title={rt.sound ? 'التنبيه الصوتي مفعّل' : 'التنبيه الصوتي متوقف'} onClick={() => rt.setSound(!rt.sound)} />
           <NoticeMenu />
-          <Button kind="quiet" icon={theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />} aria-label={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'} onClick={toggleTheme} />
-          <Button kind="quiet" icon={<KeyRound size={18} />} aria-label="تغيير كلمة المرور" title="تغيير كلمة المرور" onClick={() => setPassword(true)} />
-          <Button kind="quiet" icon={<LogOut size={18} />} aria-label="تسجيل الخروج" title="تسجيل الخروج" onClick={logout} />
+          <MoreMenu kind="quiet" label="الحساب">
+            <Button kind="quiet" icon={rt.sound ? <BellOff size={18} /> : <Volume2 size={18} />} onClick={() => rt.setSound(!rt.sound)}>{rt.sound ? 'إيقاف التنبيه الصوتي' : 'تشغيل التنبيه الصوتي'}</Button>
+            <Button kind="quiet" icon={theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />} onClick={toggleTheme}>{theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}</Button>
+            <Button kind="quiet" icon={<KeyRound size={18} />} onClick={() => setPassword(true)}>تغيير كلمة المرور</Button>
+            <Button kind="quiet" icon={<LogOut size={18} />} onClick={logout}>تسجيل الخروج</Button>
+          </MoreMenu>
         </header>
         {rt.state === 'offline' && <div className="offline" role="alert">انقطع الاتصال بالخادم. تجري إعادة الاتصال تلقائياً، ولن يضيع ما أرسلتموه. إن استمر الانقطاع فأبلغوا مدير النظام أن الخادم أو الشبكة متوقفة.</div>}
         <main>
