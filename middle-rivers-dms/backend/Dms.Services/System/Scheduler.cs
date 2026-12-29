@@ -90,7 +90,7 @@ public class Scheduler(IServiceScopeFactory scopes, BackupService backups, Setti
         if (options.CertificateExpiring && _certificateAlerted.AddDays(7) <= day)
         {
             _certificateAlerted = day;
-            await work.Run(() => notifier.ToAdmins("System", "شهادة الخادم تقترب من الانتهاء", $"تنتهي في {options.CertificateExpires:yyyy-MM-dd}. شغّلوا Install-Server.ps1 على الخادم لتجديدها قبل ذلك.", Priority.Urgent));
+            await work.Run(() => notifier.ToAdmins("System", "شهادة الخادم تقترب من الانتهاء", $"تنتهي في {options.CertificateExpires:yyyy-MM-dd}. شغّلوا ملف التثبيت DMS-Setup على الخادم لتجديدها قبل ذلك.", Priority.Urgent));
         }
 
         var rt = sp.GetRequiredService<IRealtime>();

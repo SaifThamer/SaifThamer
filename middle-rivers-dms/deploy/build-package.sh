@@ -13,6 +13,7 @@ dotnet publish backend/Dms.Api -c Release -r win-x64 --self-contained true -o "$
 rm -f "$out/app/appsettings.Local.json" "$out"/app/*.pdb
 cp -r deploy/windows "$out/setup"
 # Windows PowerShell 5.1 يقرأ العربية صحيحة فقط مع علامة BOM
+rm "$out/setup/setup.iss"
 for f in "$out"/setup/*.ps1; do printf '\xEF\xBB\xBF' | cat - "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
 [ -d docs ] && cp -r docs "$out/docs"
 pg="${1:-}"
@@ -22,3 +23,11 @@ if [ -z "$pg" ]; then
 fi
 cp "$pg" "$out/prereq/"
 echo "الحزمة جاهزة: $out"
+
+# ملف تثبيت واحد؛ يحتاج إلى Inno Setup على ويندوز
+iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+if [ -x "$iscc" ]; then
+  printf '\xEF\xBB\xBF' | cat - deploy/windows/setup.iss > out/setup.iss
+  MSYS2_ARG_CONV_EXCL='*' "$iscc" /Q "/DPackage=$(cygpath -w "$PWD/$out")" "/DVersion=$version" "/O$(cygpath -w "$PWD/out")" "$(cygpath -w "$PWD/out/setup.iss")"
+  ls -lh out/DMS-Setup-*.exe
+fi

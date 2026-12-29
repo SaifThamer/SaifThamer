@@ -14,6 +14,8 @@ public class DmsOptions
     public string BackupPassphrase { get; set; } = "";
     /// <summary>مجلد أدوات PostgreSQL (pg_dump / pg_restore). يُكتشف تلقائياً إن تُرك فارغاً.</summary>
     public string? PostgresBin { get; set; }
+    /// <summary>مجلد النسخة المنفصلة الذي حُدد عند التثبيت؛ يُعتمد مرة واحدة ثم يُدار من شاشة الإعدادات.</summary>
+    public string SecondaryBackupDir { get; set; } = "";
     public string TimeZone { get; set; } = "Asia/Baghdad";
     /// <summary>الشبكات المسموح لها بالاتصال بصيغة CIDR.</summary>
     public string[] AllowedNetworks { get; set; } = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fe80::/10", "fc00::/7"];

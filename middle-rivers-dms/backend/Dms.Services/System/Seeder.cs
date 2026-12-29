@@ -46,6 +46,7 @@ public class Seeder(DmsDb db, DmsOptions options, RequestContext ctx, Audit audi
             Unit = it, Username = "مدير النظام", UsernameKey = ArabicText.Normalize("مدير النظام"), PasswordHash = Passwords.Hash(pw), PasswordChangedAt = now, MustChangePassword = true, CreatedAt = now,
             Roles = [await db.Roles.FirstAsync(r => r.Code == "super_admin")]
         });
+        if (options.SecondaryBackupDir != "") db.Settings.Add(new SystemSetting { Key = "backup.secondary_dir", Value = options.SecondaryBackupDir, UpdatedAt = now });
         await db.SaveChangesAsync();
         await WriteAdminFile(pw);
         log.LogWarning("أُنشئ حساب مدير النظام الأول. كلمة المرور في الملف {File}", InitialAdminFile);

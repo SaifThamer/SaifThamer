@@ -1,9 +1,16 @@
 # اختبار تثبيت كامل على ويندوز نظيف (يُستخدم في CI): تثبيت، دخول، مرفق، نسخ واستعادة تجريبية، إعادة تشغيل، تحديث، إزالة.
-param([Parameter(Mandatory)][string]$Package)
+param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Exe)
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 function Check($c, $m) { if (-not $c) { throw "فشل: $m" }; Write-Host "✓ $m" }
 $data = 'C:\DmsData'; $base = 'https://localhost:8443'
-& "$Package\setup\Install-Server.ps1" -Port 8443 -DataDir $data -SecondaryBackupDir C:\DmsBackup2
+# التثبيت الأول بالملف الذي ينزّله المستخدم نفسه وبنافذته
+$preview = "$env:TEMP\dms-preview"; New-Item -ItemType Directory -Force $preview | Out-Null
+$e = Start-Process $Exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=$preview\inno.log", "`"/Options=-Auto -Port 8443 -DataDir $data -BackupDir C:\DmsBackup2 -PreviewDir $preview`"" -PassThru
+if (-not $e.WaitForExit(600000)) { Get-Content "$preview\inno.log" -Tail 20; throw 'لم ينته المثبت خلال 10 دقائق' }
+if (Test-Path "$preview\error.txt") { Get-Content "$preview\error.txt" -Encoding UTF8 }
+Get-ChildItem "$preview\*.png" | ForEach-Object { "PNG:$($_.BaseName):$([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" }
+Check (Test-Path "$data\initial-admin.txt") 'التثبيت من ملف exe'
+Check (-not (Test-Path "$env:ProgramFiles\DMS-Setup")) 'حُذفت ملفات التثبيت المؤقتة'
 $pw = ((Get-Content "$data\initial-admin.txt" -Encoding UTF8) -match '^كلمة المرور: ')[0].Substring(13)
 $script:csrf = ''
 function Api($method, $url, $body) {
@@ -17,7 +24,6 @@ $null = Login $pw
 Api POST '/auth/password' @{ current = $pw; next = 'Smoke-Test-Pass-1' } | Out-Null
 Check (-not (Test-Path "$data\initial-admin.txt")) 'حُذف ملف كلمة المرور المؤقتة بعد تغييرها'
 $null = Login 'Smoke-Test-Pass-1'
-Api PUT '/admin/settings' @{ 'backup.secondary_dir' = 'C:\DmsBackup2' } | Out-Null
 Check ((Api POST '/admin/demo' @{}).count -eq 40) 'البيانات التجريبية'
 $pdf = "$env:TEMP\report.pdf"
 $to = Get-Date -Format 'yyyy-MM-dd'; $from = (Get-Date).AddDays(-30).ToString('yyyy-MM-dd')

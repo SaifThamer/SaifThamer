@@ -140,6 +140,7 @@ $passphrase = if ($upgrade) { $old.Dms.BackupPassphrase } else { New-Secret 32 }
 if (Test-Path $App) { Remove-Item $App -Recurse -Force }
 Copy-Item "$Package\app" $App -Recurse
 $dms = [ordered]@{ DataDir = $DataDir; BackupPassphrase = $passphrase; PostgresBin = $PgBin }
+if ($SecondaryBackupDir) { $dms.SecondaryBackupDir = $SecondaryBackupDir }
 if ($Networks) { $dms.AllowedNetworks = @('127.0.0.0/8', '::1/128') + $Networks }
 $json = [ordered]@{
   ConnectionStrings = @{ Dms = $dbConn }
@@ -187,6 +188,11 @@ $client = "$InstallDir\client-setup"; New-Item -ItemType Directory -Force $clien
 Copy-Item $caFile, "$PSScriptRoot\Setup-Client.ps1", "$PSScriptRoot\Setup-Client.cmd" $client -Force
 [IO.File]::WriteAllText("$client\client.json", (@{ Url = $url; HostName = $HostName; IPAddress = @($IPAddress)[0]; CaThumbprint = (New-Object Security.Cryptography.X509Certificates.X509Certificate2 $caFile).Thumbprint } | ConvertTo-Json), $Utf8)
 
+# الأدلة وسكربت الإزالة تبقى على الخادم بعد حذف حزمة التثبيت
+New-Item -ItemType Directory -Force "$InstallDir\setup" | Out-Null
+Copy-Item "$PSScriptRoot\Uninstall-Server.ps1" "$InstallDir\setup" -Force
+if (Test-Path "$Package\docs") { Copy-Item "$Package\docs" $InstallDir -Recurse -Force }
+
 Write-Host "`nاكتمل التثبيت." -ForegroundColor Green
 Write-Host "عنوان المنظومة: $url"
 Write-Host "حزمة إعداد أجهزة الأقسام: $client"
@@ -195,5 +201,4 @@ if (-not $upgrade) {
   Write-Host 'افتحوا المنظومة من هذا الجهاز أولاً وغيّروا كلمة المرور.'
   Write-Host "`nعبارة مرور النسخ الاحتياطية (اكتبوها على ورقة واحفظوها في خزنة خارج الخادم؛ بدونها لا تُستعاد أي نسخة):" -ForegroundColor Yellow
   Write-Host $passphrase -ForegroundColor Yellow
-  if ($SecondaryBackupDir) { Write-Host "`nأدخلوا $SecondaryBackupDir في: الإعدادات ← النسخ الاحتياطي ← مجلد النسخة المنفصلة." }
 }

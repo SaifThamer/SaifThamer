@@ -58,11 +58,11 @@ jobs:
         run: |
           Copy-Item deploy\windows\smoke-test.ps1 $env:RUNNER_TEMP\smoke.ps1
           $t = [IO.File]::ReadAllText("$env:RUNNER_TEMP\smoke.ps1"); [IO.File]::WriteAllText("$env:RUNNER_TEMP\smoke.ps1", $t, (New-Object Text.UTF8Encoding $true))
-          & "$env:RUNNER_TEMP\smoke.ps1" -Package (Resolve-Path out\dms-server-*-win-x64).Path
+          & "$env:RUNNER_TEMP\smoke.ps1" -Package (Resolve-Path out\dms-server-*-win-x64).Path -Exe (Resolve-Path out\DMS-Setup-*.exe).Path
       - if: always()
         shell: powershell
         run: |
           Get-WinEvent -LogName Application -MaxEvents 30 -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match 'Dms|\.NET|Postgre' } | Format-List TimeCreated, ProviderName, Message
           Get-Content "$env:TEMP\install-postgresql.log" -Tail 30 -ErrorAction SilentlyContinue
-      - uses: actions/upload-artifact@v4
-        with: { name: dms-server-win-x64, path: middle-rivers-dms/out/dms-server-*-win-x64, retention-days: 30 }
+      - uses: actions/upload-artifact@v7
+        with: { path: middle-rivers-dms/out/DMS-Setup-*.exe, archive: false, retention-days: 90 }
