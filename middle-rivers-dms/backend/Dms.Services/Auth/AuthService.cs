@@ -21,7 +21,7 @@ public class SessionCache
     public void Clear() => _map.Clear();
 }
 
-public class AuthService(DmsDb db, SettingsStore settings, SessionCache cache, IRealtime realtime, Notifier notifier, Work work)
+public class AuthService(DmsDb db, SettingsStore settings, SessionCache cache, IRealtime realtime, Notifier notifier, Work work, DmsOptions options)
 {
     static readonly string DummyHash = Passwords.Hash("dummy-password-for-timing");
     static readonly SemaphoreSlim HashGate = new(Math.Max(2, Environment.ProcessorCount));
@@ -70,10 +70,12 @@ public class AuthService(DmsDb db, SettingsStore settings, SessionCache cache, I
         if (!account.IsActive || !account.Unit.IsActive) throw await Fail("حساب معطل", 403, "inactive", "هذا الحساب معطل. راجعوا مدير النظام.");
 
         string? newToken = null;
+        // من شاشة الخادم نفسه: يُعتمد أول جهاز تلقائياً ليبدأ المدير، وكذلك جهازه بعد الأمر reset-admin
+        var bootstrap = (device == null || device.Status == DeviceStatus.Pending) && IPAddress.TryParse(ip, out var addr) && IPAddress.IsLoopback(addr)
+            && (!await db.Devices.AnyAsync(d => d.Status == DeviceStatus.Allowed) || File.Exists(options.InitialAdminFile) && await db.Accounts.AnyAsync(a => a.Id == account.Id && a.Roles.Any(r => r.Code == "super_admin")));
+        if (bootstrap && device != null) (device.Status, device.UnitId, device.StatusChangedAt) = (DeviceStatus.Allowed, null, now);
         if (device == null)
         {
-            // أول جهاز على الخادم نفسه يُعتمد تلقائياً ليتمكن المدير من البدء
-            var bootstrap = !await db.Devices.AnyAsync(d => d.Status == DeviceStatus.Allowed) && IPAddress.TryParse(ip, out var addr) && IPAddress.IsLoopback(addr);
             var approve = !settings.Bool("security.device_approval") || bootstrap;
             newToken = Tokens.New();
             var name = deviceName?.Trim();

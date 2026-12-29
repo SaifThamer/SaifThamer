@@ -20,6 +20,9 @@ public class DmsOptions
     /// <summary>كلمة مرور ابتدائية لمدير النظام؛ إن تُركت فارغة تُولَّد عشوائياً وتُكتب في initial-admin.txt.</summary>
     public string? InitialAdminPassword { get; set; }
 
+    /// <summary>يحمل كلمة مرور المدير المؤقتة، ويُحذف عند تغييرها.</summary>
+    public string InitialAdminFile => Path.Combine(Path.GetFullPath(DataDir), "initial-admin.txt");
+
     public string Sub(string name)
     {
         var p = Path.Combine(Path.GetFullPath(DataDir), name);

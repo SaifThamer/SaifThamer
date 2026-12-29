@@ -6,11 +6,12 @@ using Dms.Services;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
+var resetAdmin = args.Contains("--reset-admin");
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
     // خدمة ويندوز تبدأ من System32؛ المسارات النسبية تُحسب من مجلد البرنامج
-    ContentRootPath = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null
+    ContentRootPath = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService() || OperatingSystem.IsWindows() && resetAdmin ? AppContext.BaseDirectory : null
 });
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true).AddEnvironmentVariables("DMS_");
 builder.Host.UseWindowsService(o => o.ServiceName = "DmsServer");
@@ -40,6 +41,12 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<DmsDb>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<Seeder>().Base();
+    if (resetAdmin)
+    {
+        await scope.ServiceProvider.GetRequiredService<Seeder>().ResetAdmin();
+        Console.WriteLine(options.InitialAdminFile);
+        return;
+    }
 }
 
 app.UseDmsSecurity();

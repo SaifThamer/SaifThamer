@@ -32,6 +32,23 @@ public class SecurityTests(Server s)
     }
 
     [Fact]
+    public async Task Lost_admin_password_is_recovered_only_from_the_server_console()
+    {
+        await s.As("OPR");
+        using (var scope = s.App.Services.CreateScope()) await scope.ServiceProvider.GetRequiredService<Seeder>().ResetAdmin();
+        var file = Path.Combine(s.DataDir, "initial-admin.txt");
+        var pw = (await File.ReadAllLinesAsync(file)).Single(l => l.StartsWith("كلمة المرور: "))[13..];
+        Assert.Equal(HttpStatusCode.Unauthorized, (await s.New().TryLogin("مدير النظام", Server.Pw)).StatusCode);
+        // الجهاز الجديد لقسم عادي يبقى بحاجة إلى موافقة أثناء الاسترجاع
+        Assert.Equal(HttpStatusCode.Forbidden, (await s.New().TryLogin("حساب OPR", Server.Pw)).StatusCode);
+        var fresh = s.New();
+        await fresh.Login("مدير النظام", pw);
+        await fresh.Post("/api/auth/password", new { current = pw, next = Server.Pw });
+        Assert.False(File.Exists(file));
+        await s.Admin.Login("مدير النظام", Server.Pw);
+    }
+
+    [Fact]
     public async Task Daily_accounts_cannot_reach_administration()
     {
         var std = await s.As("STD");

@@ -8,7 +8,7 @@ namespace Dms.Services;
 
 public class Seeder(DmsDb db, DmsOptions options, RequestContext ctx, Audit audit, TotalsCache totals, ILogger<Seeder> log)
 {
-    public string InitialAdminFile => Path.Combine(Path.GetFullPath(options.DataDir), "initial-admin.txt");
+    public string InitialAdminFile => options.InitialAdminFile;
 
     /// <summary>البيانات الأساسية: الصلاحيات والأدوار والهيكل الإداري وحساب مدير النظام الأول.</summary>
     public async Task Base()
@@ -47,9 +47,31 @@ public class Seeder(DmsDb db, DmsOptions options, RequestContext ctx, Audit audi
             Roles = [await db.Roles.FirstAsync(r => r.Code == "super_admin")]
         });
         await db.SaveChangesAsync();
+        await WriteAdminFile(pw);
+        log.LogWarning("أُنشئ حساب مدير النظام الأول. كلمة المرور في الملف {File}", InitialAdminFile);
+    }
+
+    async Task WriteAdminFile(string pw)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(InitialAdminFile)!);
         await File.WriteAllTextAsync(InitialAdminFile, $"اسم المستخدم: مدير النظام\r\nكلمة المرور: {pw}\r\n\r\nيُطلب تغييرها عند أول دخول، ويُحذف هذا الملف تلقائياً بعد ذلك.\r\n", new UTF8Encoding(true));
-        log.LogWarning("أُنشئ حساب مدير النظام الأول. كلمة المرور في الملف {File}", InitialAdminFile);
+    }
+
+    /// <summary>
+    /// استرجاع الدخول عند فقدان كلمة مرور المدير. يُنفذ من سطر الأوامر على الخادم نفسه بصلاحية مدير ويندوز:
+    /// Dms.Api.exe --reset-admin
+    /// </summary>
+    public async Task<string> ResetAdmin()
+    {
+        var a = await db.Accounts.Where(x => x.Roles.Any(r => r.Code == "super_admin")).OrderBy(x => x.Id).FirstAsync();
+        var pw = Passwords.Generate();
+        var now = DateTime.UtcNow;
+        (a.PasswordHash, a.PasswordChangedAt, a.MustChangePassword, a.LockedUntil, a.IsActive) = (Passwords.Hash(pw), now, true, null, true);
+        db.AuditLogs.Add(new AuditLog { At = now, AccountId = a.Id, UnitId = a.UnitId, Ip = "server-console", Action = "auth.admin_reset" });
+        await db.SaveChangesAsync();
+        await db.Sessions.Where(x => x.AccountId == a.Id && x.EndedAt == null).ExecuteUpdateAsync(u => u.SetProperty(x => x.EndedAt, now).SetProperty(x => x.EndReason, "استرجاع حساب المدير"));
+        await WriteAdminFile(pw);
+        return a.Username;
     }
 
     public Task<int> DemoCount() => db.Transactions.CountAsync(t => t.IsDemo);
