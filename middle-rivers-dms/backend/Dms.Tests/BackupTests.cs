@@ -42,6 +42,15 @@ public class BackupTests(Server s) : IClassFixture<Server>
         Assert.All(list, b => Assert.Equal("Succeeded", b.GetProperty("status").GetString()));
         Assert.True((await s.Admin.Post("/api/admin/backups/verify", new { fileName = r.GetProperty("safety").GetString() })).GetProperty("ok").GetBoolean());
         await std.NewTx("العمل مستمر بعد الاستعادة");
+
+        // خادم بديل: جهاز المدير غير معروف في البيانات القديمة، ويجب ألا يُقفل النظام في وجهه
+        var newPc = await s.SignIn("مدير النظام", Server.Pw);
+        await newPc.Post("/api/admin/backups/restore", new { fileName = name, password = Server.Pw });
+        await newPc.Login("مدير النظام", Server.Pw);
+        await newPc.Post("/api/admin/backups");
+        // الاختبار التالي يستخدم الجلستين نفسيهما
+        await s.Admin.Login("مدير النظام", Server.Pw);
+        await std.Login("حساب STD", Server.Pw);
     }
 
     [Fact]

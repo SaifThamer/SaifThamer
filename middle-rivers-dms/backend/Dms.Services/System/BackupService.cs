@@ -83,6 +83,15 @@ public class BackupService(IServiceScopeFactory scopes, DmsOptions options, Sett
         foreach (var s in sql) { await using var cmd = new NpgsqlCommand(s, c) { CommandTimeout = 120 }; await cmd.ExecuteNonQueryAsync(); }
     }
 
+    /// <summary>
+    /// ينهي اتصالات البرنامج بالقاعدتين قبل تبديلهما. عمليات PostgreSQL الداخلية (autovacuum) تُستثنى:
+    /// حسابنا لا يملك إنهاءها، وRENAME يوقفها بنفسه.
+    /// </summary>
+    Task Detach(params string[] names) => Admin($"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ({string.Join(", ", names.Select(n => $"'{n}'"))}) AND backend_type = 'client backend' AND usename = current_user AND pid <> pg_backend_pid()");
+
+    /// <summary>بلا FORCE للسبب نفسه: يرفضه PostgreSQL لغير المدير إن كان autovacuum يعمل في القاعدة.</summary>
+    async Task Drop(string name) { await Detach(name); await Admin($"DROP DATABASE IF EXISTS \"{name}\""); }
+
     // ───── النسخ ─────
 
     public Task<BackupRecord> Create(BackupKind kind) => Exclusive(() => CreateCore(kind));
@@ -278,7 +287,7 @@ public class BackupService(IServiceScopeFactory scopes, DmsOptions options, Sett
         catch
         {
             Directory.Delete(tmp, true);
-            await Admin($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+            await Drop(name);
             throw;
         }
     }
@@ -291,7 +300,7 @@ public class BackupService(IServiceScopeFactory scopes, DmsOptions options, Sett
         {
             var (tmp, name, tx, files) = await RestoreToNewDatabase(path, pass);
             Directory.Delete(tmp, true);
-            await Admin($"DROP DATABASE \"{name}\" WITH (FORCE)");
+            await Drop(name);
             await Mark(fileName, b => (b.DrillAt, b.DrillOk, b.VerifiedAt, b.VerifiedOk) = (DateTime.UtcNow, true, DateTime.UtcNow, true));
             return new { ok = true, transactions = tx, files };
         }
@@ -329,13 +338,15 @@ public class BackupService(IServiceScopeFactory scopes, DmsOptions options, Sett
             if (safety.Status != BackupStatus.Succeeded)
             {
                 Directory.Delete(tmp, true);
-                await Admin($"DROP DATABASE \"{fresh}\" WITH (FORCE)");
+                await Drop(fresh);
                 throw AppException.Conflict("أُلغيت الاستعادة لفشل إنشاء نسخة الأمان: " + safety.Error);
             }
             records = await Scoped((db, _) => db.Backups.AsNoTracking().ToListAsync());
+            var device = await Scoped((db, _) => db.Devices.AsNoTracking().FirstAsync(d => d.Id == by.DeviceId));
             string live = DbName, old = fresh + "_old", storage = options.Sub("storage"), oldStorage = storage + ".old-" + fresh[^12..];
             NpgsqlConnection.ClearAllPools();
-            await Admin($"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('{live}', '{fresh}') AND pid <> pg_backend_pid()", $"ALTER DATABASE \"{live}\" RENAME TO \"{old}\"");
+            await Detach(live, fresh);
+            await Admin($"ALTER DATABASE \"{live}\" RENAME TO \"{old}\"");
             try { await Admin($"ALTER DATABASE \"{fresh}\" RENAME TO \"{live}\""); }
             catch { await Admin($"ALTER DATABASE \"{old}\" RENAME TO \"{live}\""); throw; }
             Directory.Move(storage, oldStorage);
@@ -351,12 +362,17 @@ public class BackupService(IServiceScopeFactory scopes, DmsOptions options, Sett
                 // النسخة نفسها سُجلت «قيد التنفيذ» داخل محتواها؛ تُستبدل بحالتها النهائية
                 foreach (var r in records) if (known.Contains(r.Id)) db.Backups.Update(r); else db.Backups.Add(r);
                 await db.SaveChangesAsync();
+                // على خادم بديل لا تعرف البيانات القديمة جهاز المدير؛ يبقى معتمداً كي لا يُقفل النظام في وجهه
+                var same = await db.Devices.FirstOrDefaultAsync(d => d.TokenHash == device.TokenHash);
+                if (same == null) { (device.Id, device.UnitId) = (0, null); db.Devices.Add(device); }
+                else if (same.Status != DeviceStatus.Allowed) (same.Status, same.UnitId, same.StatusChangedAt) = (DeviceStatus.Allowed, null, DateTime.UtcNow);
+                await db.SaveChangesAsync();
                 await db.Sessions.Where(s => s.EndedAt == null).ExecuteUpdateAsync(u => u.SetProperty(s => s.EndedAt, DateTime.UtcNow).SetProperty(s => s.EndReason, "استعادة نسخة احتياطية"));
                 var account = await db.Accounts.AnyAsync(a => a.Id == by.AccountId) ? by.AccountId : (int?)null;
                 db.AuditLogs.Add(new AuditLog { At = DateTime.UtcNow, AccountId = account, UnitId = account == null ? null : by.UnitId, Ip = by.Ip, Action = "backup.restore", Entity = "Backup", EntityId = fileName, Details = $"استعادة {fileName} — نسخة الأمان: {safety.FileName}" });
                 return await db.SaveChangesAsync();
             });
-            await Admin($"DROP DATABASE IF EXISTS \"{old}\" WITH (FORCE)");
+            await Drop(old);
             Directory.Delete(oldStorage, true);
             Directory.Delete(tmp, true);
         }

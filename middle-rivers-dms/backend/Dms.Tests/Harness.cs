@@ -100,7 +100,8 @@ public class Server : IAsyncLifetime
     {
         await App.DisposeAsync();
         NpgsqlConnection.ClearAllPools();
-        await Sql($"DROP DATABASE IF EXISTS {DbName} WITH (FORCE)");
+        await Sql($"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{DbName}' AND backend_type = 'client backend' AND usename = current_user");
+        await Sql($"DROP DATABASE IF EXISTS {DbName}");
         if (Directory.Exists(DataDir)) Directory.Delete(DataDir, true);
     }
 }
