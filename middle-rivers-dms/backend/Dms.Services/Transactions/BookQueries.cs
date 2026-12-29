@@ -33,13 +33,42 @@ public class BookFilter
 }
 
 /// <summary>قوائم الوارد والصادر والبحث المركزي. النتائج محصورة دائماً بما يحق للجهة رؤيته.</summary>
-public class BookQueries(DmsDb db, RequestContext ctx, Access access)
+public class BookQueries(DmsDb db, RequestContext ctx, Access access, TotalsCache totals)
 {
     public async Task<object> List(BookFilter f)
     {
         var now = DateTime.UtcNow;
-        var visible = access.Visible();
-        var q = db.Books.AsNoTracking().Where(b => visible.Any(t => t.Id == b.TransactionId));
+        var q = Filter(VisibleBooks(access.VisibleFew()), f, now);
+        IOrderedQueryable<Book> o = (f.Sort, f.Asc == true) switch
+        {
+            ("date", true) => q.OrderBy(b => b.BookDate), ("date", _) => q.OrderByDescending(b => b.BookDate),
+            ("received", true) => q.OrderBy(b => b.ReceivedDate), ("received", _) => q.OrderByDescending(b => b.ReceivedDate),
+            ("priority", true) => q.OrderBy(b => b.Transaction.Priority), ("priority", _) => q.OrderByDescending(b => b.Transaction.Priority),
+            ("deadline", true) => q.OrderBy(b => b.Transaction.Deadline), ("deadline", _) => q.OrderByDescending(b => b.Transaction.Deadline),
+            ("party", true) => q.OrderBy(b => b.Party), ("party", _) => q.OrderByDescending(b => b.Party),
+            ("number", true) => q.OrderBy(b => b.Transaction.Number), ("number", _) => q.OrderByDescending(b => b.Transaction.Number),
+            (_, true) => q.OrderBy(b => b.Transaction.UpdatedAt), _ => q.OrderByDescending(b => b.Transaction.UpdatedAt)
+        };
+        return await o.ThenByDescending(b => b.Id).Select(b => new
+        {
+            BookId = b.Id, b.TransactionId, TxNumber = b.Transaction.Number, b.Direction, b.Number, b.BookDate, b.ReceivedDate, b.Party, b.Subject, Owner = b.Transaction.OwnerUnit.Name,
+            IsOwner = b.Transaction.OwnerUnitId == ctx.UnitId, b.Transaction.Status, b.Transaction.Priority, b.Transaction.Confidentiality, b.Transaction.Deadline, b.Transaction.UpdatedAt,
+            Late = b.Transaction.CompletedAt == null && b.Transaction.Deadline < now, Attachments = b.Transaction.Attachments.Count(),
+            Referred = b.Transaction.Recipients.Where(r => r.Status != RecipientStatus.Queued && r.Status != RecipientStatus.Cancelled).Select(r => r.Unit.Name).ToList(),
+            Mine = b.Transaction.Recipients.Where(r => r.UnitId == ctx.UnitId && r.SentAt != null).OrderByDescending(r => r.Id)
+                .Select(r => new { r.Id, r.Status, FromUnit = r.Referral.FromUnit.Name, r.SentAt, r.ReceivedAt, r.Deadline }).FirstOrDefault()
+        }).ToPage(f.Page ?? 1, f.Size ?? 25, () => totals.Get(ctx, CountKey(f), () => Filter(VisibleBooks(access.Visible()), f, now).CountAsync()));
+    }
+
+    static string CountKey(BookFilter f)
+    {
+        var j = System.Text.Json.JsonSerializer.SerializeToNode(f)!.AsObject();
+        foreach (var k in new[] { nameof(f.Page), nameof(f.Size), nameof(f.Sort), nameof(f.Asc) }) j.Remove(k);
+        return j.ToJsonString();
+    }
+
+    IQueryable<Book> Filter(IQueryable<Book> q, BookFilter f, DateTime now)
+    {
         if (f.Direction != null) q = q.Where(b => b.Direction == f.Direction);
         if (f.Scope == "own") q = q.Where(b => b.Transaction.OwnerUnitId == ctx.UnitId);
         if (f.Scope == "referred") q = q.Where(b => b.Transaction.OwnerUnitId != ctx.UnitId);
@@ -65,27 +94,10 @@ public class BookQueries(DmsDb db, RequestContext ctx, Access access)
         }
         if (f.From != null) q = q.Where(b => b.BookDate >= f.From);
         if (f.To != null) q = q.Where(b => b.BookDate <= f.To);
-
-        IOrderedQueryable<Book> o = (f.Sort, f.Asc == true) switch
-        {
-            ("date", true) => q.OrderBy(b => b.BookDate), ("date", _) => q.OrderByDescending(b => b.BookDate),
-            ("received", true) => q.OrderBy(b => b.ReceivedDate), ("received", _) => q.OrderByDescending(b => b.ReceivedDate),
-            ("priority", true) => q.OrderBy(b => b.Transaction.Priority), ("priority", _) => q.OrderByDescending(b => b.Transaction.Priority),
-            ("deadline", true) => q.OrderBy(b => b.Transaction.Deadline), ("deadline", _) => q.OrderByDescending(b => b.Transaction.Deadline),
-            ("party", true) => q.OrderBy(b => b.Party), ("party", _) => q.OrderByDescending(b => b.Party),
-            ("number", true) => q.OrderBy(b => b.Transaction.Number), ("number", _) => q.OrderByDescending(b => b.Transaction.Number),
-            (_, true) => q.OrderBy(b => b.Transaction.UpdatedAt), _ => q.OrderByDescending(b => b.Transaction.UpdatedAt)
-        };
-        return await o.ThenByDescending(b => b.Id).Select(b => new
-        {
-            BookId = b.Id, b.TransactionId, TxNumber = b.Transaction.Number, b.Direction, b.Number, b.BookDate, b.ReceivedDate, b.Party, b.Subject, Owner = b.Transaction.OwnerUnit.Name,
-            IsOwner = b.Transaction.OwnerUnitId == ctx.UnitId, b.Transaction.Status, b.Transaction.Priority, b.Transaction.Confidentiality, b.Transaction.Deadline, b.Transaction.UpdatedAt,
-            Late = b.Transaction.CompletedAt == null && b.Transaction.Deadline < now, Attachments = b.Transaction.Attachments.Count(),
-            Referred = b.Transaction.Recipients.Where(r => r.Status != RecipientStatus.Queued && r.Status != RecipientStatus.Cancelled).Select(r => r.Unit.Name).ToList(),
-            Mine = b.Transaction.Recipients.Where(r => r.UnitId == ctx.UnitId && r.SentAt != null).OrderByDescending(r => r.Id)
-                .Select(r => new { r.Id, r.Status, FromUnit = r.Referral.FromUnit.Name, r.SentAt, r.ReceivedAt, r.Deadline }).FirstOrDefault()
-        }).ToPage(f.Page ?? 1, f.Size ?? 25);
+        return q;
     }
+
+    IQueryable<Book> VisibleBooks(IQueryable<Transaction> visible) => db.Books.AsNoTracking().Join(visible, b => b.TransactionId, t => t.Id, (b, t) => b);
 
     static string? Like(string? s) => string.IsNullOrWhiteSpace(s) ? null : QueryExtensions.LikePattern(s.Trim());
 
@@ -95,14 +107,14 @@ public class BookQueries(DmsDb db, RequestContext ctx, Access access)
         return new
         {
             categories = await visible.Where(t => t.Category != null).Select(t => t.Category!).Distinct().OrderBy(c => c).Take(200).ToListAsync(),
-            parties = await db.Books.Where(b => visible.Any(t => t.Id == b.TransactionId)).Select(b => b.Party).Distinct().OrderBy(p => p).Take(300).ToListAsync()
+            parties = await VisibleBooks(visible).Select(b => b.Party).Distinct().OrderBy(p => p).Take(300).ToListAsync()
         };
     }
 
     /// <summary>بحث سريع عن المعاملات المفتوحة لربط كتاب صادر بها.</summary>
     public async Task<object> Suggest(string? text)
     {
-        var q = access.Visible().Where(t => t.CompletedAt == null);
+        var q = access.VisibleFew().Where(t => t.CompletedAt == null);
         foreach (var term in ArabicText.Terms(text)) { var p = QueryExtensions.LikePattern(term); q = q.Where(t => EF.Functions.Like(t.SearchText, p)); }
         return await q.OrderByDescending(t => t.UpdatedAt).Take(15).Select(t => new { t.Id, t.Number, t.Subject }).ToListAsync();
     }
@@ -112,22 +124,26 @@ public class BookQueries(DmsDb db, RequestContext ctx, Access access)
         var now = DateTime.UtcNow;
         var unit = ctx.UnitId;
         var visible = access.Visible();
-        var tx = visible.Where(t => t.Status != TxStatus.Completed && t.Status != TxStatus.Archived);
-        var books = db.Books.Where(b => visible.Any(t => t.Id == b.TransactionId));
-        var mine = db.Recipients.Where(r => r.UnitId == unit && r.SentAt != null && visible.Any(t => t.Id == r.TransactionId));
+        var tx = access.VisibleFew().Where(t => t.CompletedAt == null);
+        var books = VisibleBooks(visible);
+        var mine = access.Received();
+        var few = access.VisibleFew();
         var since = DateTime.UtcNow.Date.AddDays(-29);
-        var received = await books.Where(b => b.CreatedAt >= since).GroupBy(b => new { Day = b.CreatedAt.AddHours(3).Date, b.Direction }).Select(g => new { g.Key.Day, g.Key.Direction, Count = g.Count() }).ToListAsync();
+        var received = await totals.Get(ctx, "daily", () => books.Where(b => b.CreatedAt >= since).GroupBy(b => new { Day = b.CreatedAt.AddHours(3).Date, b.Direction }).Select(g => new { g.Key.Day, g.Key.Direction, Count = g.Count() }).ToListAsync());
+        var directions = await totals.Get(ctx, "directions", () => books.GroupBy(b => b.Direction).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count));
+        var statuses = await totals.Get(ctx, "statuses", () => visible.GroupBy(t => t.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync());
+        bool Closed(TxStatus s) => s is TxStatus.Completed or TxStatus.Archived;
         return new
         {
-            incoming = await books.CountAsync(b => b.Direction == BookDirection.Incoming),
-            outgoing = await books.CountAsync(b => b.Direction == BookDirection.Outgoing),
-            inProgress = await tx.CountAsync(),
+            incoming = directions.GetValueOrDefault(BookDirection.Incoming),
+            outgoing = directions.GetValueOrDefault(BookDirection.Outgoing),
+            inProgress = statuses.Where(s => !Closed(s.Status)).Sum(s => s.Count),
             referredOut = await tx.CountAsync(t => t.Recipients.Any(r => r.Referral.FromUnitId == unit && r.FinishedAt == null)),
             awaitingReceipt = await mine.CountAsync(r => r.Status == RecipientStatus.Sent),
             myTasks = await mine.CountAsync(r => r.FinishedAt == null),
             late = await tx.CountAsync(t => t.Deadline < now || t.Recipients.Any(r => r.UnitId == unit && r.FinishedAt == null && r.Deadline < now)),
-            completed = await visible.CountAsync(t => t.Status == TxStatus.Completed || t.Status == TxStatus.Archived),
-            byStatus = await visible.Where(t => t.Status != TxStatus.Archived).GroupBy(t => t.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(),
+            completed = statuses.Where(s => Closed(s.Status)).Sum(s => s.Count),
+            byStatus = statuses.Where(s => s.Status != TxStatus.Archived),
             daily = Enumerable.Range(0, 30).Select(i => since.AddDays(i)).Select(d => new
             {
                 day = DateOnly.FromDateTime(d), incoming = received.FirstOrDefault(r => r.Day.Date == d && r.Direction == BookDirection.Incoming)?.Count ?? 0,
@@ -135,7 +151,7 @@ public class BookQueries(DmsDb db, RequestContext ctx, Access access)
             }),
             urgent = await mine.Where(r => r.FinishedAt == null).OrderBy(r => r.Deadline == null).ThenBy(r => r.Deadline).ThenByDescending(r => r.Priority).Take(6)
                 .Select(r => new { r.Id, TxId = r.TransactionId, r.Transaction.Number, r.Transaction.Subject, FromUnit = r.Referral.FromUnit.Name, r.Requirement, r.Priority, r.Status, r.Deadline, Late = r.Deadline < now }).ToListAsync(),
-            lateReferrals = await db.Recipients.Where(r => r.Referral.FromUnitId == unit && r.SentAt != null && r.FinishedAt == null && r.Deadline < now && visible.Any(t => t.Id == r.TransactionId)).OrderBy(r => r.Deadline).Take(6)
+            lateReferrals = await db.Recipients.Where(r => r.Referral.FromUnitId == unit && r.SentAt != null && r.FinishedAt == null && r.Deadline < now && few.Any(t => t.Id == r.TransactionId)).OrderBy(r => r.Deadline).Take(6)
                 .Select(r => new { r.Id, TxId = r.TransactionId, r.Transaction.Number, r.Transaction.Subject, ToUnit = r.Unit.Name, r.Status, r.Deadline }).ToListAsync()
         };
     }

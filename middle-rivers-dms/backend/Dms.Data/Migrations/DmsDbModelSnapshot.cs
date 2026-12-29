@@ -413,6 +413,9 @@ namespace Dms.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_books_client_key");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_books_created_at");
+
                     b.HasIndex("Number")
                         .HasDatabaseName("ix_books_number");
 
@@ -1112,6 +1115,10 @@ namespace Dms.Data.Migrations
                     b.HasIndex("TransactionId")
                         .HasDatabaseName("ix_referral_recipients_transaction_id");
 
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_referral_recipients_open")
+                        .HasFilter("finished_at IS NULL");
+
                     b.HasIndex("UnitId", "Status")
                         .HasDatabaseName("ix_referral_recipients_unit_id_status");
 
@@ -1435,6 +1442,10 @@ namespace Dms.Data.Migrations
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_transactions_number");
+
+                    b.HasIndex("OwnerUnitId")
+                        .HasDatabaseName("ix_transactions_open")
+                        .HasFilter("completed_at IS NULL");
 
                     b.HasIndex("SearchText")
                         .HasDatabaseName("ix_transactions_search_text");

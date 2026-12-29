@@ -75,6 +75,7 @@ public class DmsDb(DbContextOptions<DmsDb> options) : DbContext(options)
             e.HasIndex(x => x.ClientKey).IsUnique();
             e.HasIndex(x => new { x.OwnerUnitId, x.Status });
             e.HasIndex(x => x.UpdatedAt);
+            e.HasIndex(x => x.OwnerUnitId).HasFilter("completed_at IS NULL").HasDatabaseName("ix_transactions_open");
             e.HasIndex(x => x.Deadline).HasFilter("completed_at IS NULL");
             e.HasIndex(x => x.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops");
             e.Property(x => x.Version).IsRowVersion();
@@ -84,6 +85,7 @@ public class DmsDb(DbContextOptions<DmsDb> options) : DbContext(options)
             e.HasIndex(x => x.ClientKey).IsUnique();
             e.HasIndex(x => x.Number);
             e.HasIndex(x => new { x.Direction, x.BookDate });
+            e.HasIndex(x => x.CreatedAt);
         });
         b.Entity<Referral>(e =>
         {
@@ -96,6 +98,7 @@ public class DmsDb(DbContextOptions<DmsDb> options) : DbContext(options)
         {
             e.ToTable("referral_recipients");
             e.HasIndex(x => new { x.UnitId, x.Status });
+            e.HasIndex(x => x.UnitId).HasFilter("finished_at IS NULL").HasDatabaseName("ix_referral_recipients_open");
             e.HasIndex(x => x.TransactionId);
             e.HasIndex(x => x.Deadline).HasFilter("finished_at IS NULL");
             e.HasOne(x => x.Transaction).WithMany(x => x.Recipients).HasForeignKey(x => x.TransactionId);

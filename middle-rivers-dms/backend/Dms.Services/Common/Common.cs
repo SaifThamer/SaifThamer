@@ -74,12 +74,12 @@ public interface IRealtime
 /// وحدة العمل: تنفذ التغييرات ضمن معاملة قاعدة بيانات واحدة، ولا تبث أي حدث فوري إلا بعد نجاح الحفظ،
 /// حتى لا يصل إشعار عن إجراء لم يُسجَّل.
 /// </summary>
-public class Work(DmsDb db, IRealtime realtime)
+public class Work(DmsDb db, IRealtime realtime, TotalsCache totals)
 {
     readonly List<Func<Task>> _after = [];
     int _depth;
 
-    public void Push(int unitId, string evt, object payload) => _after.Add(() => realtime.ToUnit(unitId, evt, payload));
+    public void Push(int unitId, string evt, object payload) => _after.Add(() => { if (evt == "tx") totals.Changed(unitId); return realtime.ToUnit(unitId, evt, payload); });
     public void PushAdmins(string evt, object payload) => _after.Add(() => realtime.ToAdmins(evt, payload));
     /// <summary>بث مباشر، يُستخدم بعد الحفظ أو خارج المعاملات.</summary>
     public Task Send(int unitId, string evt, object payload) => realtime.ToUnit(unitId, evt, payload);
@@ -129,11 +129,11 @@ public record PageResult<T>(IReadOnlyList<T> Items, int Total, int Page, int Siz
 
 public static class QueryExtensions
 {
-    public static async Task<PageResult<T>> ToPage<T>(this IQueryable<T> q, int page, int size)
+    public static async Task<PageResult<T>> ToPage<T>(this IQueryable<T> q, int page, int size, Func<Task<int>>? count = null)
     {
         page = Math.Max(1, page);
         size = Math.Clamp(size == 0 ? 25 : size, 1, 200);
-        var total = await q.CountAsync();
+        var total = count == null ? await q.CountAsync() : await count();
         return new(await q.Skip((page - 1) * size).Take(size).ToListAsync(), total, page, size);
     }
 

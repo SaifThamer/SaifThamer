@@ -19,7 +19,7 @@ public class ChatService(DmsDb db, RequestContext ctx, Work work, Access access,
     public async Task<object> List()
     {
         ctx.Require(Perm.Chat);
-        var visible = access.Visible();
+        var visible = access.VisibleFew();
         return await db.ConversationMembers.AsNoTracking().Where(m => m.UnitId == ctx.UnitId && (m.Conversation.TransactionId == null || visible.Any(t => t.Id == m.Conversation.TransactionId)))
             .OrderByDescending(m => m.Conversation.LastMessageAt).Select(m => new
             {
@@ -117,7 +117,7 @@ public class ChatService(DmsDb db, RequestContext ctx, Work work, Access access,
         ctx.Require(Perm.Chat);
         var terms = ArabicText.Terms(q);
         if (terms.Length == 0) return Array.Empty<object>();
-        var visible = access.Visible();
+        var visible = access.VisibleFew();
         var query = db.Messages.AsNoTracking().Where(m => m.Conversation.Members.Any(x => x.UnitId == ctx.UnitId) && (m.Conversation.TransactionId == null || visible.Any(t => t.Id == m.Conversation.TransactionId)));
         foreach (var t in terms) { var p = QueryExtensions.LikePattern(t); query = query.Where(m => EF.Functions.Like(m.SearchText, p)); }
         return await Project(query.OrderByDescending(m => m.Id).Take(50)).ToListAsync();

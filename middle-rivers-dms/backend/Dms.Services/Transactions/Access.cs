@@ -12,13 +12,36 @@ namespace Dms.Services;
 /// </summary>
 public class Access(DmsDb db, RequestContext ctx, Audit audit)
 {
-    public static Expression<Func<Transaction, bool>> VisibleTo(int unit, Confidentiality clearance) =>
-        t => t.Confidentiality <= clearance && (t.OwnerUnitId == unit || t.Recipients.Any(r =>
-            r.UnitId == unit && r.Status != RecipientStatus.Queued && !(r.Status == RecipientStatus.Cancelled && r.ReceivedAt == null)));
+    /// <summary>الإحالة تمنح حق الاطلاع متى أُرسلت فعلاً؛ لا قبل دورها، ولا بعد إلغائها قبل الاستلام.</summary>
+    static Expression<Func<ReferralRecipient, bool>> Grants(int unit) =>
+        r => r.UnitId == unit && r.Status != RecipientStatus.Queued && !(r.Status == RecipientStatus.Cancelled && r.ReceivedAt == null);
 
-    public IQueryable<Transaction> Visible() => db.Transactions.Where(VisibleTo(ctx.UnitId, ctx.Clearance));
+    /// <summary>قاعدة الاطلاع الوحيدة في النظام: الجهة المالكة أو المحال إليها، وضمن مستوى التخويل.</summary>
+    public static Expression<Func<Transaction, bool>> VisibleTo(int unit, Confidentiality clearance)
+    {
+        var grants = Grants(unit);
+        return t => t.Confidentiality <= clearance && (t.OwnerUnitId == unit || t.Recipients.AsQueryable().Any(grants));
+    }
 
-    public Task<bool> CanSee(long txId) => Visible().AnyAsync(t => t.Id == txId);
+    /// <summary>للاستعلامات التي تنتهي بصفوف قليلة: صفحة من قائمة أو المعاملات المفتوحة.</summary>
+    public IQueryable<Transaction> VisibleFew() => db.Transactions.Where(VisibleTo(ctx.UnitId, ctx.Clearance));
+
+    /// <summary>الإحالات الواردة إلى الجهة ضمن القاعدة نفسها.</summary>
+    public IQueryable<ReferralRecipient> Received()
+    {
+        var clearance = ctx.Clearance;
+        return db.Recipients.Where(Grants(ctx.UnitId)).Where(r => r.SentAt != null && r.Transaction.Confidentiality <= clearance);
+    }
+
+    /// <summary>القاعدة نفسها بصيغة تقرأ إحالات الجهة مرة واحدة؛ أسرع بكثير للقوائم والإحصاءات على مئات آلاف المعاملات.</summary>
+    public IQueryable<Transaction> Visible()
+    {
+        var (unit, clearance) = (ctx.UnitId, ctx.Clearance);
+        var granted = db.Recipients.Where(Grants(unit)).Select(r => r.TransactionId);
+        return db.Transactions.Where(t => t.Confidentiality <= clearance && (t.OwnerUnitId == unit || granted.Contains(t.Id)));
+    }
+
+    public Task<bool> CanSee(long txId) => VisibleFew().AnyAsync(t => t.Id == txId);
 
     /// <summary>يتحقق من حق الاطلاع، ويسجل كل محاولة وصول إلى المعاملات السرية نجحت أم رُفضت.</summary>
     public async Task Check(long txId, string what)
@@ -49,4 +72,27 @@ public class HistoryWriter(DmsDb db, RequestContext ctx)
             TransactionId = txId, RecipientId = recipientId, UnitId = ctx.UnitId == 0 ? null : ctx.UnitId, DeviceId = ctx.DeviceId == 0 ? null : ctx.DeviceId, Ip = ctx.Ip == "" ? null : ctx.Ip,
             Action = action, Summary = summary, Changes = changes == null ? null : JsonSerializer.Serialize(changes, Json), At = DateTime.UtcNow
         });
+}
+
+/// <summary>
+/// يحفظ الأعداد الإجمالية لكل جهة ثواني معدودة، ويبطلها فور أي تغيير يخصها؛
+/// فلا يعيد كل جهاز في القسم عدّ أرشيف السنوات كلما فُتحت القائمة.
+/// </summary>
+public class TotalsCache(Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
+{
+    readonly System.Collections.Concurrent.ConcurrentDictionary<int, long> _versions = new();
+    long _all;
+
+    public void Changed(int unitId) => _versions.AddOrUpdate(unitId, 1, (_, v) => v + 1);
+    public void Clear() => Interlocked.Increment(ref _all);
+
+    public async Task<T> Get<T>(RequestContext ctx, string key, Func<Task<T>> count)
+    {
+        var k = (ctx.UnitId, ctx.Clearance, _versions.GetValueOrDefault(ctx.UnitId), Interlocked.Read(ref _all), key);
+        if (cache.TryGetValue(k, out var hit)) return (T)hit!;
+        var value = await count();
+        using var e = cache.CreateEntry(k);
+        (e.Value, e.AbsoluteExpirationRelativeToNow) = (value, TimeSpan.FromSeconds(20));
+        return value;
+    }
 }

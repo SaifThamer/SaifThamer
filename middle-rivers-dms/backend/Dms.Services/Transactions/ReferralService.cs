@@ -219,8 +219,7 @@ public class ReferralService(DmsDb db, RequestContext ctx, Work work, Access acc
     {
         var now = DateTime.UtcNow;
         var visible = access.Visible();
-        var query = db.Recipients.AsNoTracking().Where(r => visible.Any(t => t.Id == r.TransactionId));
-        query = box == "out" ? query.Where(r => r.Referral.FromUnitId == ctx.UnitId) : query.Where(r => r.UnitId == ctx.UnitId && r.SentAt != null);
+        var query = box == "out" ? db.Recipients.AsNoTracking().Where(r => r.Referral.FromUnitId == ctx.UnitId && visible.Any(t => t.Id == r.TransactionId)) : access.Received().AsNoTracking();
         if (status == "open") query = query.Where(r => r.FinishedAt == null);
         else if (Enum.TryParse<RecipientStatus>(status, out var s)) query = query.Where(r => r.Status == s);
         if (late) query = query.Where(r => r.FinishedAt == null && r.Deadline < now);

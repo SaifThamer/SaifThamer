@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Dms.Services;
 
-public class Seeder(DmsDb db, DmsOptions options, RequestContext ctx, Audit audit, ILogger<Seeder> log)
+public class Seeder(DmsDb db, DmsOptions options, RequestContext ctx, Audit audit, TotalsCache totals, ILogger<Seeder> log)
 {
     public string InitialAdminFile => Path.Combine(Path.GetFullPath(options.DataDir), "initial-admin.txt");
 
@@ -123,6 +123,7 @@ public class Seeder(DmsDb db, DmsOptions options, RequestContext ctx, Audit audi
         audit.Add("demo.create");
         await db.SaveChangesAsync();
         await t0.CommitAsync();
+        totals.Clear();
         return 40;
     }
 
@@ -155,6 +156,7 @@ public class Seeder(DmsDb db, DmsOptions options, RequestContext ctx, Audit audi
         audit.Add("demo.purge", details: $"عدد المعاملات: {ids.Count}");
         await db.SaveChangesAsync();
         await t.CommitAsync();
+        totals.Clear();
         foreach (var k in keys) File.Delete(files.PathOf(k));
         return ids.Count;
     }
