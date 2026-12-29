@@ -57,7 +57,7 @@ export function CoordEditor({ value, onChange }: { value: Coord[]; onChange: (c:
     const parsed = lines.map(l => parseLine(l, geo))
     const bad = parsed.findIndex(p => !p)
     if (bad >= 0) { setError(`تعذر فهم السطر ${bad + 1}: ${lines[bad]}`); return }
-    if (lines.length && (await add(parsed as { label: string; x: number; y: number }[]))) { setPaste(null); toast(`أُضيفت ${lines.length} نقطة`) }
+    if (lines.length && (await add(parsed as { label: string; x: number; y: number }[]))) { setPaste(null); toast('أُضيفت نقاط القائمة') }
   }
   return (
     <div className="coords-editor">

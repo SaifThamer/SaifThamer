@@ -58,6 +58,9 @@ export function ChatPage() {
   const q = useQuery({ queryKey: ['conversations'], queryFn: () => get<Conversation[]>('/conversations') })
   const found = useQuery({ queryKey: ['chat-search', text], queryFn: () => get<Message[]>('/conversations/search?q=' + encodeURIComponent(text)), enabled: text.trim().length > 1 }).data
   const current = q.data?.find(c => c.id === Number(id))
+  // محادثة فُتحت للتو قد لا تكون ضمن القائمة المحملة بعد
+  const missing = !!id && !!q.data && !current
+  useEffect(() => { if (missing) q.refetch() }, [id, missing]) // eslint-disable-line react-hooks/exhaustive-deps
   const direct = (unitId: number) => run(async () => nav('/chat/' + (await post('/conversations/direct/' + unitId)).id))
   const others = units.filter(u => u.id !== me.unit.id && !q.data?.some(c => c.kind === 'Direct' && c.members.some(m => m.unitId === u.id)))
   const match = (s: string) => !text.trim() || s.replace(/[\u2066\u2069]/g, '').includes(text.trim())
@@ -80,7 +83,7 @@ export function ChatPage() {
           </ul>
         )}</Query>
       </aside>
-      {current ? <Room key={current.id} c={current} title={title(current)} out={out} /> : <section className="room"><Empty title={id && q.data ? 'المحادثة غير متاحة' : 'اختاروا محادثة'}>المحادثات المرتبطة بمعاملة تُفتح من صفحة المعاملة نفسها.</Empty></section>}
+      {current ? <Room key={current.id} c={current} title={title(current)} out={out} /> : <section className="room">{id && q.isFetching ? <Loading /> : <Empty title={missing ? 'المحادثة غير متاحة' : 'اختاروا محادثة'}>المحادثات المرتبطة بمعاملة تُفتح من صفحة المعاملة نفسها.</Empty>}</section>}
       {group && <GroupDialog onClose={() => setGroup(false)} onDone={i => nav('/chat/' + i)} />}
     </div>
   )

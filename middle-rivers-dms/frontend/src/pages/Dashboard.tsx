@@ -40,7 +40,7 @@ export function Dashboard() {
             {daily && <section className="panel">
               <h2>الأقرب موعداً لديكم</h2>
               {d.urgent.length === 0 ? <Empty title="لا توجد مهام مفتوحة">تظهر هنا الإحالات الواردة إليكم مرتبة بحسب موعد إنجازها.</Empty> : <ul className="tasks">{d.urgent.map(t => (
-                <li key={t.id}><Link to={`/tx/${t.txId}`}><div className="grow"><strong>{t.subject}</strong><small className="muted"><bdi>{t.number}</bdi> · من {t.fromUnit}</small></div><div className="task-end"><RecBadge status={t.status} late={t.late} /><small className={t.late ? 'text-late' : 'muted'}>{t.deadline ? relative(t.deadline) : 'بلا موعد'} <PriorityTag value={t.priority} /></small></div></Link></li>
+                <li key={t.id}><Link to={`/tx/${t.txId}`}><div className="grow"><strong>{t.subject}</strong><small className="muted"><bdi>{t.number}</bdi> · من {t.fromUnit}</small></div><div className="task-end"><RecBadge status={t.status} late={t.late} /><small className={t.late ? 'text-late' : 'muted'}>{t.deadline ? relative(t.deadline) : 'بلا موعد'}{t.priority !== 'Normal' && <> <PriorityTag value={t.priority} /></>}</small></div></Link></li>
               ))}</ul>}
             </section>}
             {daily && <section className="panel">

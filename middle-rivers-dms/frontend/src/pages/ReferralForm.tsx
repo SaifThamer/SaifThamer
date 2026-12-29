@@ -26,7 +26,7 @@ export function ReferralForm({ tx, parent, onClose }: { tx: Tx; parent?: Recipie
   const send = (e: React.FormEvent) => {
     e.preventDefault()
     if (new Set(rows.map(r => r.unitId)).size !== rows.length) { setError('اختيرت الجهة نفسها أكثر من مرة'); return }
-    submit(`/transactions/${tx.id}/referrals`, { mode: rows.length === 1 ? 'Single' : sequential ? 'Sequential' : 'Parallel', note, parentRecipientId: parent?.id ?? null, attachmentIds: files.ids, coordinates: coords, recipients: rows.map(r => ({ unitId: +r.unitId, requirement: r.requirement, priority: r.priority, deadline: fromLocalInput(r.deadline), mandatory: r.mandatory })) }, () => { toast(rows.length === 1 ? 'أُرسلت الإحالة' : `أُرسلت الإحالة إلى ${rows.length} جهات`); onClose() })
+    submit(`/transactions/${tx.id}/referrals`, { mode: rows.length === 1 ? 'Single' : sequential ? 'Sequential' : 'Parallel', note, parentRecipientId: parent?.id ?? null, attachmentIds: files.ids, coordinates: coords, recipients: rows.map(r => ({ unitId: +r.unitId, requirement: r.requirement, priority: r.priority, deadline: fromLocalInput(r.deadline), mandatory: r.mandatory })) }, () => { toast(rows.length === 1 ? 'أُرسلت الإحالة' : 'أُرسلت الإحالة إلى الجهات المختارة'); onClose() })
   }
   return (
     <Dialog title={<>{parent ? 'إحالة فرعية للمعاملة' : 'إحالة المعاملة'} <bdi>{tx.number}</bdi></>} size="lg" dirty={rows.some(r => r.requirement) || files.ids.length > 0} onClose={onClose} footer={<><Button kind="primary" type="submit" form="referral" busy={busy || files.busy}>{files.busy ? 'بانتظار اكتمال الرفع' : 'إرسال الإحالة'}</Button>{status}</>}>

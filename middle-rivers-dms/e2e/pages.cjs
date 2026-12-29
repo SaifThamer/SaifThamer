@@ -55,7 +55,7 @@ const check = async (p, name) => { const b = await overflow(p); assert(b.length 
     })
     await step('التقارير العشرة وتصدير PDF وExcel', async () => {
       await go(admin, 'التقارير')
-      const sel = admin.getByLabel('التقرير', { exact: true }); await admin.waitForFunction(() => document.querySelector('.report-filters select').options.length === 10)
+      const sel = admin.locator('.report-filters select').first(); await admin.waitForFunction(() => document.querySelector('.report-filters select').options.length === 10)
       for (const key of await sel.locator('option').evaluateAll(o => o.map(x => x.value))) { await sel.selectOption(key); const t = await sel.locator('option:checked').textContent(); await admin.locator('.report h2').filter({ hasText: t }).waitFor(); await check(admin, key) }
       await sel.selectOption('performance'); await admin.locator('.report .table').waitFor(); await admin.waitForTimeout(300); await shot(admin, '27-report')
       for (const f of ['PDF', 'Excel']) { const [d] = await Promise.all([admin.waitForEvent('download'), admin.getByRole('link', { name: f }).click()]); await d.saveAs(path.join(OUT, 'report.' + (f === 'PDF' ? 'pdf' : 'xlsx'))) }
