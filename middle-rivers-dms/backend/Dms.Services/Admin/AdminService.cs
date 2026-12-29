@@ -12,6 +12,12 @@ public record DeviceInput(string? Name, DeviceStatus Status, int? UnitId);
 
 public class AdminService(DmsDb db, RequestContext ctx, Audit audit, Work work, AuthService auth, SessionCache cache, SettingsStore settings, IRealtime realtime)
 {
+    // كلمات لا أسهم: السهم ينقلب معناه حين تختلط العربية بالإنجليزية في سطر واحد
+    static string Change(string? from, string? to) => $"من «{from}» إلى «{to}»";
+    static string Name(DeviceStatus s) => s switch { DeviceStatus.Allowed => "مسموح", DeviceStatus.Blocked => "محظور", _ => "بانتظار الموافقة" };
+    static string Name(Confidentiality c) => c switch { Confidentiality.Normal => "عادي", Confidentiality.Internal => "داخلي", Confidentiality.Secret => "سري", _ => "سري للغاية" };
+    static string Describe(Unit u) => $"{u.Name}، الرمز {u.Code}، التخويل {Name(u.Clearance)}، {(u.IsActive ? "فعال" : "معطل")}{(u.ParentId == null ? "" : $"، تابع للقسم {u.ParentId}")}";
+
     // ───── الأقسام والشعب ─────
 
     /// <summary>دليل الجهات الفعالة لكل المستخدمين (للإحالة والمحادثة والاتصال).</summary>
@@ -50,12 +56,12 @@ public class AdminService(DmsDb db, RequestContext ctx, Audit audit, Work work, 
             if (open > 0) throw AppException.Conflict($"لدى الجهة {open} إحالة مفتوحة. تُنجز أو تُلغى قبل التعطيل.");
             if (await db.Units.AnyAsync(x => x.ParentId == id && x.IsActive)) throw AppException.Conflict("انقلوا الشعب التابعة أو عطلوها أولاً");
         }
-        var before = id == null ? null : $"{u.Name}/{u.Code}/{u.Clearance}/{(u.IsActive ? "فعال" : "معطل")}/{u.ParentId}";
+        var before = id == null ? null : Describe(u);
         (u.Kind, u.ParentId, u.Name, u.Code, u.Description, u.Manager, u.Clearance, u.IsActive, u.UpdatedAt) =
             (i.Kind, i.Kind == UnitKind.Section ? i.ParentId : null, name, code, Text.Optional(i.Description, "الوصف", 1000), Text.Optional(i.Manager, "المسؤول", 200), i.Clearance, i.IsActive, DateTime.UtcNow);
         if (id == null) db.Units.Add(u);
         await db.SaveChangesAsync();
-        audit.Add(id == null ? "unit.create" : disabling ? "unit.disable" : "unit.update", "Unit", u.Id, $"{before} ← {u.Name}/{u.Code}/{u.Clearance}/{(u.IsActive ? "فعال" : "معطل")}/{u.ParentId}");
+        audit.Add(id == null ? "unit.create" : disabling ? "unit.disable" : "unit.update", "Unit", u.Id, before == null ? Describe(u) : Change(before, Describe(u)));
         work.After(async () =>
         {
             cache.Clear();
@@ -221,7 +227,7 @@ public class AdminService(DmsDb db, RequestContext ctx, Audit audit, Work work, 
         var old = d.Status;
         (d.Name, d.Status, d.UnitId) = (Text.Required(i.Name, "اسم الجهاز", 80), i.Status, i.UnitId);
         if (changed) d.StatusChangedAt = DateTime.UtcNow;
-        audit.Add(changed ? $"device.{i.Status.ToString().ToLowerInvariant()}" : "device.update", "Device", id, $"{d.Name} ({d.LastIp}) {old} ← {d.Status}");
+        audit.Add(changed ? $"device.{i.Status.ToString().ToLowerInvariant()}" : "device.update", "Device", id, $"{d.Name} ({d.LastIp})" + (changed ? $": {Change(Name(old), Name(d.Status))}" : ""));
         work.After(async () =>
         {
             if (i.Status != DeviceStatus.Allowed) await auth.EndSessions(db.Sessions.Where(s => s.DeviceId == id), "حظر الجهاز من مدير النظام");
@@ -279,7 +285,7 @@ public class AdminService(DmsDb db, RequestContext ctx, Audit audit, Work work, 
             var s = await db.Settings.FindAsync(key);
             if (s == null) db.Settings.Add(s = new SystemSetting { Key = key });
             (s.Value, s.UpdatedAt) = (v, DateTime.UtcNow);
-            audit.Add("settings.update", "Setting", key, key == "org.logo" ? "تغيير الشعار" : $"{old} ← {v}");
+            audit.Add("settings.update", "Setting", key, key == "org.logo" ? "تغيير الشعار" : Change(old, v));
         }
         work.After(async () => { settings.Invalidate(); await realtime.ToAll("settings", new { }); });
     });
