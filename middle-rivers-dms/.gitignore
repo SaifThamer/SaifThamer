@@ -1,0 +1,12 @@
+bin/
+obj/
+node_modules/
+dist/
+data/
+certs/
+*.user
+appsettings.Local.json
+backend/Dms.Api/wwwroot/
+frontend/public/pdfjs/
+/out/
+test-results/

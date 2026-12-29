@@ -1,0 +1,68 @@
+name: DMS
+on:
+  push:
+    paths: ['middle-rivers-dms/**', '.github/workflows/dms.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dms-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: middle-rivers-dms
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: dms, POSTGRES_PASSWORD: dms, POSTGRES_DB: dms }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U dms" --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: middle-rivers-dms/frontend/package-lock.json }
+      - name: Backend tests
+        run: |
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"; pg_dump --version
+          backend/run-tests.sh
+      - name: Build web client
+        run: cd frontend && npm ci --no-audit --no-fund && npm run build
+      - name: Browser tests
+        run: |
+          (cd e2e && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
+          e2e/run.sh
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-results, path: middle-rivers-dms/e2e/test-results }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: middle-rivers-dms/frontend/package-lock.json }
+      - name: Build offline package
+        run: deploy/build-package.sh
+      - name: Install, exercise, upgrade and uninstall
+        shell: powershell
+        run: |
+          Copy-Item deploy\windows\smoke-test.ps1 $env:RUNNER_TEMP\smoke.ps1
+          $t = [IO.File]::ReadAllText("$env:RUNNER_TEMP\smoke.ps1"); [IO.File]::WriteAllText("$env:RUNNER_TEMP\smoke.ps1", $t, (New-Object Text.UTF8Encoding $true))
+          & "$env:RUNNER_TEMP\smoke.ps1" -Package (Resolve-Path out\dms-server-*-win-x64).Path -Exe (Resolve-Path out\DMS-Setup-*.exe).Path
+      - if: always()
+        shell: powershell
+        run: |
+          Get-WinEvent -LogName Application -MaxEvents 30 -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match 'Dms|\.NET|Postgre' } | Format-List TimeCreated, ProviderName, Message
+          Get-Content "$env:TEMP\install-postgresql.log" -Tail 30 -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v7
+        with: { path: middle-rivers-dms/out/DMS-Setup-*.exe, archive: false, retention-days: 90 }

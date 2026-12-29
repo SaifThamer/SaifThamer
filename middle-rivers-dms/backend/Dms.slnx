@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Dms.Api/Dms.Api.csproj" />
+  <Project Path="Dms.Core/Dms.Core.csproj" />
+  <Project Path="Dms.Data/Dms.Data.csproj" />
+  <Project Path="Dms.Services/Dms.Services.csproj" />
+  <Project Path="Dms.Tests/Dms.Tests.csproj" />
+</Solution>
