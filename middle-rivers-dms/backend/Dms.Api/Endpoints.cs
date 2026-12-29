@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dms.Api;
 
 public record LoginBody(string? Username, string? Password, string? DeviceName, string? AppVersion);
+public record ProjectBody(string? Crs, GeoPoint[]? Points);
 public record PasswordBody(string? Current, string? Next);
 public record TextBody(string? Text);
 public record NoteBody(string? Text, Guid[]? AttachmentIds, Guid? PreviousVersionId, CoordinateInput[]? Coordinates);
@@ -144,6 +145,7 @@ public static class Endpoints
     {
         api.MapGet("/gis/crs", () => Crs.All);
         api.MapPost("/gis/convert", (ConvertBody b) => { var (lat, lon) = GisService.Convert(b.Crs, b.X, b.Y); return new { lat, lon }; });
+        api.MapPost("/gis/project", (ProjectBody b) => GisService.Project(b.Crs, b.Points));
         api.MapGet("/gis/file/{id:guid}", (Guid id, string? crs, GisService s) => s.Parse(id, crs));
         api.MapGet("/gis/maps", (GisService s) => s.Maps());
         api.MapGet("/gis/tiles/{map}/{z:int}/{x:int}/{y:int}", (string map, int z, int x, int y, GisService s, HttpContext c) =>

@@ -23,6 +23,18 @@ public class UnitTests
         Assert.InRange(Math.Abs(r.Lon - lon), 0, 1e-6);
     }
 
+    // القيم المرجعية من مكتبة PROJ
+    [Theory]
+    [InlineData("EPSG:32638", 446208.793, 3594019.206)]
+    [InlineData("EPSG:3392", 446496.452, 3593740.669)]
+    [InlineData("EPSG:4326", 44.4275, 32.4821)]
+    public void Wgs84_projects_back_to_known_values(string crs, double x, double y)
+    {
+        var r = Crs.FromWgs84(crs, 32.4821, 44.4275)!.Value;
+        Assert.Equal(x, r.X, 0.05);
+        Assert.Equal(y, r.Y, 0.05);
+    }
+
     [Fact]
     public void Unknown_crs_is_kept_but_never_assumed_wgs84() => Assert.Null(Crs.ToWgs84(Crs.Unknown, 44, 32));
 

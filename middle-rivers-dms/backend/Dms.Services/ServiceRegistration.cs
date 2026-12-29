@@ -10,7 +10,7 @@ public static class ServiceRegistration
     {
         s.AddSingleton(options);
         s.AddSingleton(new ConnectionInfo(connectionString));
-        s.AddDbContext<DmsDb>(o => o.UseNpgsql(connectionString));
+        s.AddDbContext<DmsDb>(o => o.UseNpgsql(connectionString, n => n.UseQuerySplittingBehavior(Microsoft.EntityFrameworkCore.QuerySplittingBehavior.SingleQuery)));
         s.AddSingleton<SettingsStore>().AddSingleton<SessionCache>().AddSingleton<CallRegistry>().AddSingleton<BackupService>().AddSingleton<Maintenance>().AddSingleton<JobStatus>();
         s.AddScoped<RequestContext>().AddScoped<Work>().AddScoped<Audit>().AddScoped<Notifier>().AddScoped<Access>().AddScoped<HistoryWriter>().AddScoped<AuthService>().AddScoped<FileService>().AddScoped<GisService>()
             .AddScoped<TransactionService>().AddScoped<ReferralService>().AddScoped<BookQueries>().AddScoped<NotificationService>().AddScoped<ChatService>().AddScoped<CallLogService>().AddScoped<ReportService>()

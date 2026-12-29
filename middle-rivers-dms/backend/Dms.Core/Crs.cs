@@ -46,6 +46,32 @@ public static class Crs
         return (lat, lon);
     }
 
+    /// <summary>التحويل العكسي من WGS84 إلى نظام مطلوب. يعيد (x, y).</summary>
+    public static (double X, double Y)? FromWgs84(string code, double lat, double lon)
+    {
+        if (!Defs.TryGetValue(code, out var d)) return null;
+        if (Math.Abs(lat) > 90 || Math.Abs(lon) > 180) throw new ArgumentOutOfRangeException(nameof(lat), "خط العرض أو خط الطول خارج النطاق المسموح");
+        if (d.Zone == 0) return (lon, lat);
+        // إزاحة المرجع معكوسة بالتقريب المتكرر: نبحث عن النقطة التي تعود إلى الموقع نفسه
+        double la = lat, lo = lon;
+        if (d.Dx != 0)
+            for (var i = 0; i < 6; i++) { var (a, b) = Shift(d, la, lo); la += lat - a; lo += lon - b; }
+        if (Math.Abs(lo - (d.Zone * 6 - 183)) > 9 || la is < 0 or > 84) throw new ArgumentOutOfRangeException(nameof(lon), "الموقع بعيد عن نطاق المنطقة المختارة");
+        return ForwardUtm(d.Ell, d.Zone, la, lo);
+    }
+
+    static (double, double) ForwardUtm(Ellipsoid ell, int zone, double latDeg, double lonDeg)
+    {
+        const double k0 = 0.9996;
+        double a = ell.A, f = ell.F, e2 = f * (2 - f), ep2 = e2 / (1 - e2), p = latDeg * Math.PI / 180;
+        double sin = Math.Sin(p), cos = Math.Cos(p), t = Math.Pow(Math.Tan(p), 2), c = ep2 * cos * cos, n = a / Math.Sqrt(1 - e2 * sin * sin), w = (lonDeg - (zone * 6 - 183)) * Math.PI / 180 * cos;
+        double m = a * ((1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256) * p - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 * e2 * e2 / 1024) * Math.Sin(2 * p)
+                        + (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * Math.Sin(4 * p) - 35 * e2 * e2 * e2 / 3072 * Math.Sin(6 * p));
+        double x = 500000 + k0 * n * (w + (1 - t + c) * Math.Pow(w, 3) / 6 + (5 - 18 * t + t * t + 72 * c - 58 * ep2) * Math.Pow(w, 5) / 120);
+        double y = k0 * (m + n * Math.Tan(p) * (w * w / 2 + (5 - t + 9 * c + 4 * c * c) * Math.Pow(w, 4) / 24 + (61 - 58 * t + t * t + 600 * c - 330 * ep2) * Math.Pow(w, 6) / 720));
+        return (x, y);
+    }
+
     static (double, double) InverseUtm(Ellipsoid ell, int zone, double e, double n)
     {
         const double k0 = 0.9996;

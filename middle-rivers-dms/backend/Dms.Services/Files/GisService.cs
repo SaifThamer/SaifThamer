@@ -11,6 +11,7 @@ using Microsoft.Data.Sqlite;
 namespace Dms.Services;
 
 public record CoordinateView(long Id, string Label, string Crs, double X, double Y, double? Lat, double? Lon, string Unit, long? ReferralId, DateTime CreatedAt);
+public record GeoPoint(string? Label, double Lat, double Lon);
 public record GeoFeature(string Name, string Type, double[][] Points);
 
 public class GisService(DmsDb db, RequestContext ctx, FileService files, DmsOptions options)
@@ -37,6 +38,16 @@ public class GisService(DmsDb db, RequestContext ctx, FileService files, DmsOpti
         if (string.IsNullOrEmpty(crs) || !Crs.IsSupported(crs)) throw AppException.Invalid("حددوا نظام الإحداثيات (CRS)");
         if (!double.IsFinite(x) || !double.IsFinite(y)) throw AppException.Invalid("قيم الإحداثيات غير صحيحة");
         try { return Crs.ToWgs84(crs, x, y) is { } p ? (p.Lat, p.Lon) : (null, null); }
+        catch (ArgumentOutOfRangeException e) { throw AppException.Invalid(e.Message.Split('(')[0].Trim()); }
+    }
+
+    /// <summary>تحويل نقاط WGS84 إلى نظام آخر، بدقة سنتيمتر للمسقط وسبع مراتب عشرية للجغرافي.</summary>
+    public static IEnumerable<object> Project(string? crs, GeoPoint[]? points)
+    {
+        if (string.IsNullOrEmpty(crs) || crs == Crs.Unknown || !Crs.IsSupported(crs)) throw AppException.Invalid("اختاروا نظاماً معروفاً للتحويل إليه");
+        if (points is not { Length: > 0 and <= 5000 }) throw AppException.Invalid("لا توجد نقاط قابلة للتحويل");
+        var digits = crs == "EPSG:4326" ? 7 : 2;
+        try { return points.Select(p => { var (x, y) = Crs.FromWgs84(crs, p.Lat, p.Lon)!.Value; return (object)new { p.Label, x = Math.Round(x, digits), y = Math.Round(y, digits) }; }).ToList(); }
         catch (ArgumentOutOfRangeException e) { throw AppException.Invalid(e.Message.Split('(')[0].Trim()); }
     }
 

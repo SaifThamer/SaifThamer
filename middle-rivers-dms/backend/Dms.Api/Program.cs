@@ -48,7 +48,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
 {
     ServeUnknownFileTypes = false,
-    ContentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider { Mappings = { [".geojson"] = "application/geo+json", [".mjs"] = "text/javascript", [".cer"] = "application/x-x509-ca-cert" } },
+    ContentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider { Mappings = { [".geojson"] = "application/geo+json", [".mjs"] = "text/javascript", [".bcmap"] = "application/octet-stream", [".pfb"] = "application/octet-stream", [".icc"] = "application/octet-stream", [".cer"] = "application/x-x509-ca-cert" } },
     // ملفات assets تحمل بصمة في أسمائها فتُخزن طويلاً؛ والبقية تُراجع دائماً
     OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = c.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache"
 });
