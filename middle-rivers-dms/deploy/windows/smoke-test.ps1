@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$Exe)
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 function Check($c, $m) { if (-not $c) { throw "فشل: $m" }; Write-Host "✓ $m" }
-$data = 'C:\DmsData'; $base = 'https://localhost:8443'
+$data = 'C:\DmsData'; $base = "https://$($env:COMPUTERNAME.ToLower()):8443" # العنوان الذي يفتحه المثبت، لا localhost
 # التثبيت الأول بالملف الذي ينزّله المستخدم نفسه وبنافذته
 $preview = "$env:TEMP\dms-preview"; New-Item -ItemType Directory -Force $preview | Out-Null
 $e = Start-Process $Exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=$preview\inno.log", "`"/Options=-Auto -Port 8443 -DataDir $data -BackupDir C:\DmsBackup2 -PreviewDir $preview`"" -PassThru

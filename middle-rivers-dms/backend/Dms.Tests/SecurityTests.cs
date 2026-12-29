@@ -31,6 +31,8 @@ public class SecurityTests(Server s)
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.Http.PostAsync("/hub/negotiate?negotiateVersion=1", null)).StatusCode);
     }
 
+    class HasBody : Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature { public bool CanHaveBody => true; }
+
     [Fact]
     public async Task Lost_admin_password_is_recovered_only_from_the_server_console()
     {
@@ -41,6 +43,17 @@ public class SecurityTests(Server s)
         Assert.Equal(HttpStatusCode.Unauthorized, (await s.New().TryLogin("مدير النظام", Server.Pw)).StatusCode);
         // الجهاز الجديد لقسم عادي يبقى بحاجة إلى موافقة أثناء الاسترجاع
         Assert.Equal(HttpStatusCode.Forbidden, (await s.New().TryLogin("حساب OPR", Server.Pw)).StatusCode);
+        // من جهاز آخر تلزم الموافقة، ومن الخادم نفسه لا تلزم ولو فُتح بعنوانه في الشبكة
+        async Task<int> From(string remote) => (await s.App.Server.SendAsync(c =>
+        {
+            (c.Connection.RemoteIpAddress, c.Connection.LocalIpAddress) = (IPAddress.Parse(remote), IPAddress.Parse("192.168.10.5"));
+            (c.Request.Method, c.Request.Scheme, c.Request.Host, c.Request.Path) = ("POST", "https", new("dms-server"), "/api/auth/login");
+            c.Request.ContentType = "application/json";
+            c.Features.Set<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>(new HasBody());
+            c.Request.Body = new MemoryStream(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { username = "مدير النظام", password = pw }));
+        })).Response.StatusCode;
+        Assert.Equal(403, await From("192.168.10.77"));
+        Assert.Equal(204, await From("192.168.10.5"));
         var fresh = s.New();
         await fresh.Login("مدير النظام", pw);
         await fresh.Post("/api/auth/password", new { current = pw, next = Server.Pw });

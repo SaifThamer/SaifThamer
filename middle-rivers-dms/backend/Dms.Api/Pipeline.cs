@@ -13,6 +13,8 @@ public static class Pipeline
     public static string ClientIp(this HttpContext c)
     {
         var ip = c.Connection.RemoteIpAddress ?? IPAddress.Loopback;
+        // فتح المنظومة على الخادم باسمه يصل من عنوانه في الشبكة لا من 127.0.0.1؛ تطابق الطرفين يعني الجهاز نفسه
+        if (ip.Equals(c.Connection.LocalIpAddress)) return IPAddress.Loopback.ToString();
         return (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString();
     }
 
