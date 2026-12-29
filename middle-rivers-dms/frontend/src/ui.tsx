@@ -79,8 +79,9 @@ export const Loading = () => <div className="loading"><LoaderCircle className="s
 export function Empty({ title, children }: { title: string; children?: ReactNode }) { return <div className="empty"><strong>{title}</strong>{children && <div>{children}</div>}</div> }
 
 /** يعرض حالة التحميل أو الخطأ قبل عرض البيانات. */
-export function Query<T>({ q, children }: { q: { data?: T; error: Error | null; isPending: boolean; refetch: () => unknown }; children: (d: T) => ReactNode }) {
-  if (q.data !== undefined) return <>{children(q.data)}</>
+/** أثناء تغيير الفلتر أو الصفحة تبقى النتيجة السابقة ظاهرة لكنها باهتة ولا تُضغط، كي لا يُفتح صف غير المقصود. */
+export function Query<T>({ q, children }: { q: { data?: T; error: Error | null; isPending: boolean; isPlaceholderData?: boolean; refetch: () => unknown }; children: (d: T) => ReactNode }) {
+  if (q.data !== undefined) return <div className={q.isPlaceholderData ? 'result stale' : 'result'} aria-busy={q.isPlaceholderData}>{children(q.data)}</div>
   if (q.error) return <div className="empty"><strong>{q.error.message}</strong><Button onClick={() => q.refetch()}>إعادة المحاولة</Button></div>
   return <Loading />
 }

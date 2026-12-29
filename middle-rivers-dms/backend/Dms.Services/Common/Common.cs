@@ -20,6 +20,10 @@ public class DmsOptions
     /// <summary>كلمة مرور ابتدائية لمدير النظام؛ إن تُركت فارغة تُولَّد عشوائياً وتُكتب في initial-admin.txt.</summary>
     public string? InitialAdminPassword { get; set; }
 
+    /// <summary>انتهاء شهادة HTTPS؛ يُقرأ عند بدء الخادم ليُنبَّه المدير قبل أن ترفضها المتصفحات.</summary>
+    public DateTime? CertificateExpires { get; set; }
+    public bool CertificateExpiring => CertificateExpires < DateTime.UtcNow.AddDays(60);
+
     /// <summary>يحمل كلمة مرور المدير المؤقتة، ويُحذف عند تغييرها.</summary>
     public string InitialAdminFile => Path.Combine(Path.GetFullPath(DataDir), "initial-admin.txt");
 

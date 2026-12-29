@@ -11,6 +11,7 @@ namespace Dms.Services;
 public class Scheduler(IServiceScopeFactory scopes, BackupService backups, SettingsStore settings, DmsOptions options, JobStatus jobs, Maintenance maintenance, ILogger<Scheduler> log) : BackgroundService
 {
     bool _diskAlerted;
+    DateOnly _certificateAlerted;
     DateOnly _lastOrphanRun;
     Dictionary<int, string> _online = [];
 
@@ -85,6 +86,12 @@ public class Scheduler(IServiceScopeFactory scopes, BackupService backups, Setti
         var low = free < settings.Int("monitor.disk_min_gb");
         if (low && !_diskAlerted) await work.Run(() => notifier.ToAdmins("System", "مساحة التخزين منخفضة", $"المتبقي {free:0.#} غيغابايت على قرص بيانات الخادم", Priority.Urgent));
         _diskAlerted = low;
+        var day = DateOnly.FromDateTime(options.LocalNow);
+        if (options.CertificateExpiring && _certificateAlerted.AddDays(7) <= day)
+        {
+            _certificateAlerted = day;
+            await work.Run(() => notifier.ToAdmins("System", "شهادة الخادم تقترب من الانتهاء", $"تنتهي في {options.CertificateExpires:yyyy-MM-dd}. شغّلوا Install-Server.ps1 على الخادم لتجديدها قبل ذلك.", Priority.Urgent));
+        }
 
         var rt = sp.GetRequiredService<IRealtime>();
         var now = DateTime.UtcNow;

@@ -43,6 +43,7 @@ public class HealthService(DmsDb db, DmsOptions options, SettingsStore settings,
             disk = new { freeGb = Math.Round(drive.AvailableFreeSpace / 1e9, 1), totalGb = Math.Round(drive.TotalSize / 1e9, 1), minGb, ok = drive.AvailableFreeSpace / 1e9 >= minGb },
             storage = new { files = await db.Attachments.CountAsync(), sizeMb = (await db.Attachments.SumAsync(a => (long?)a.Size) ?? 0) / 1048576 },
             backup = new { last?.FileName, at = last?.StartedAt, ok = last != null && last.StartedAt > DateTime.UtcNow.AddHours(-49), secondary = settings.Get("backup.secondary_dir") != "" },
+            certificate = new { expires = options.CertificateExpires, ok = !options.CertificateExpiring },
             jobs = jobs.Snapshot()
         };
     }

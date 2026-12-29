@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../api'
-import { dateTime, relative } from '../../labels'
+import { date, dateTime, relative } from '../../labels'
 import { Alert, PageHead, Query } from '../../ui'
 
 interface Report {
   at: string; startedAt: string; memoryMb: number; machine: string; os: string; connections: number; onlineUnits: number
   database: { ok: boolean; error: string | null; latencyMs: number; sizeMb: number; connections: number; version: string }; disk: { freeGb: number; totalGb: number; minGb: number; ok: boolean }
+  certificate: { expires: string | null; ok: boolean }
   storage: { files: number; sizeMb: number }; backup: { fileName: string | null; at: string | null; ok: boolean; secondary: boolean }; jobs: { name: string; lastRun: string; ok: boolean; error: string | null }[]
 }
 
@@ -15,7 +16,7 @@ export function HealthPage() {
     <>
       <PageHead title="مراقبة الخادم" sub="تتحدث كل 10 ثوانٍ" />
       <Query q={q}>{r => {
-        const problems = [!r.database.ok && `قاعدة البيانات: ${r.database.error}`, !r.disk.ok && `المساحة الحرة ${r.disk.freeGb} غ.ب أقل من الحد ${r.disk.minGb} غ.ب`, !r.backup.ok && 'لا توجد نسخة احتياطية ناجحة خلال آخر 48 ساعة', !r.backup.secondary && 'لا توجد نسخة احتياطية منفصلة عن قرص الخادم', ...r.jobs.filter(j => !j.ok).map(j => `${j.name}: ${j.error}`)].filter(Boolean)
+        const problems = [!r.database.ok && `قاعدة البيانات: ${r.database.error}`, !r.disk.ok && `المساحة الحرة ${r.disk.freeGb} غ.ب أقل من الحد ${r.disk.minGb} غ.ب`, !r.backup.ok && 'لا توجد نسخة احتياطية ناجحة خلال آخر 48 ساعة', !r.backup.secondary && 'لا توجد نسخة احتياطية منفصلة عن قرص الخادم', !r.certificate.ok && `شهادة الخادم تنتهي في ${date(r.certificate.expires!)}؛ شغّلوا Install-Server.ps1 على الخادم لتجديدها`, ...r.jobs.filter(j => !j.ok).map(j => `${j.name}: ${j.error}`)].filter(Boolean)
         const row = (k: string, v: React.ReactNode) => <div><dt>{k}</dt><dd>{v}</dd></div>
         return (
           <div className="stack">

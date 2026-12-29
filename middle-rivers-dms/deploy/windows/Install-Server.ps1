@@ -119,13 +119,13 @@ if ($renew) {
   else {
     $ca = New-SelfSignedCertificate -Subject "CN=DMS Local CA ($HostName)" -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy Exportable -KeyUsage CertSign, CRLSign -CertStoreLocation $store -NotAfter (Get-Date).AddYears(15) -TextExtension '2.5.29.19={critical}{text}ca=1&pathlength=0'
     $caPass = New-Secret; [IO.File]::WriteAllText($caPassFile, $caPass, $Utf8)
-    Export-PfxCertificate $ca -FilePath $caPfx -Password (ConvertTo-SecureString $caPass -AsPlainText -Force) | Out-Null
-    Export-Certificate $ca -FilePath $caFile | Out-Null
+    Export-PfxCertificate -Cert $ca -FilePath $caPfx -Password (ConvertTo-SecureString $caPass -AsPlainText -Force) | Out-Null
+    Export-Certificate -Cert $ca -FilePath $caFile | Out-Null
   }
   # المتصفحات ترفض شهادات الخوادم التي تتجاوز 825 يوماً؛ تُجدد بإعادة تشغيل هذا السكربت
   $cert = New-SelfSignedCertificate -Subject "CN=$HostName" -Signer $ca -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable -CertStoreLocation $store -NotAfter (Get-Date).AddDays(820) -TextExtension "2.5.29.17={text}$san", '2.5.29.37={text}1.3.6.1.5.5.7.3.1'
   $pfxPass = New-Secret
-  Export-PfxCertificate $cert -FilePath $pfx -Password (ConvertTo-SecureString $pfxPass -AsPlainText -Force) -ChainOption EndEntityCertOnly | Out-Null
+  Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $pfxPass -AsPlainText -Force) -ChainOption EndEntityCertOnly | Out-Null
   Remove-Item "$store\$($cert.Thumbprint)", "$store\$($ca.Thumbprint)" -DeleteKey
   Get-ChildItem Cert:\LocalMachine\CA | Where-Object Thumbprint -eq $ca.Thumbprint | Remove-Item
   [IO.File]::WriteAllText($sanFile, $san, $Utf8)

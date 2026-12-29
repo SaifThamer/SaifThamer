@@ -19,6 +19,8 @@ builder.Host.UseWindowsService(o => o.ServiceName = "DmsServer");
 var options = builder.Configuration.GetSection("Dms").Get<DmsOptions>() ?? new DmsOptions();
 if (!Path.IsPathRooted(options.DataDir)) options.DataDir = Path.Combine(builder.Environment.ContentRootPath, options.DataDir);
 var connection = builder.Configuration.GetConnectionString("Dms") ?? throw new InvalidOperationException("ConnectionStrings:Dms غير مضبوط");
+if (builder.Configuration["Kestrel:Endpoints:Https:Certificate:Path"] is { Length: > 0 } pfx && File.Exists(pfx))
+    using (var c = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12FromFile(pfx, builder.Configuration["Kestrel:Endpoints:Https:Certificate:Password"], System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.EphemeralKeySet)) options.CertificateExpires = c.NotAfter.ToUniversalTime();
 
 builder.Services.AddDms(connection, options);
 builder.Services.AddSingleton<Realtime>().AddSingleton<IRealtime>(s => s.GetRequiredService<Realtime>());
