@@ -23,4 +23,5 @@ const qc = new QueryClient({
     mutations: { networkMode: 'always' },
   },
 })
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={qc}><BrowserRouter><ToastProvider><App /></ToastProvider></BrowserRouter></QueryClientProvider>)
+// دون انتقالات مؤجلة: وإلا يتغير الفلتر في العنوان ويبقى الجدول القديم قابلاً للضغط لحظة على الأجهزة البطيئة
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={qc}><BrowserRouter useTransitions={false}><ToastProvider><App /></ToastProvider></BrowserRouter></QueryClientProvider>)

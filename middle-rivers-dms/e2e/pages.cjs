@@ -31,12 +31,13 @@ const check = async (p, name) => { const b = await overflow(p); assert(b.length 
     await step('الإحالات الواردة والمرسلة', async () => { await go(std, /الإحالات الداخلية/); await std.locator('.ref-list li').first().waitFor(); await shot(std, '23-referrals'); await std.getByRole('tab', { name: 'أرسلناها' }).click(); await std.waitForURL(/box=out/); await check(std, 'referrals') })
     await step('إحالة بالتتابع إلى جهتين', async () => {
       await go(std, 'الوارد'); await std.getByRole('tab', { name: 'سجلها قسمنا' }).click(); await std.waitForURL(/scope=own/); 
-      // شبكة بطيئة: صفوف الفلتر السابق يجب ألا تُفتح بدل الصفوف المطلوبة
+      // جهاز وشبكة بطيئان: صفوف الفلتر السابق يجب ألا تُفتح بدل الصفوف المطلوبة
+      const cdp = await std.context().newCDPSession(std), cpu = rate => cdp.send('Emulation.setCPUThrottlingRate', { rate }); await cpu(8)
       const slow = async r => { await new Promise(f => setTimeout(f, 900)); await r.continue() }
       await std.route('**/api/books?*', slow)
       await std.getByLabel('الحالة').selectOption('open'); await std.waitForURL(/status=open/)
       await std.locator('.table tbody tr').first().click()
-      await std.locator('.tx-head').getByRole('button', { name: 'إحالة' }).click(); await std.unrouteAll({ behavior: 'wait' })
+      await std.locator('.tx-head').getByRole('button', { name: 'إحالة' }).click(); await std.unrouteAll({ behavior: 'wait' }); await cpu(1)
       const d = std.getByRole('dialog')
       await d.getByRole('button', { name: 'إضافة جهة أخرى' }).click()
       const selects = d.getByLabel('القسم أو الشعبة'), req = d.getByLabel('المطلوب تنفيذه')
@@ -88,6 +89,6 @@ const check = async (p, name) => { const b = await overflow(p); assert(b.length 
       await std.goto(BASE); await std.locator('.focus').waitFor(); await shot(std, '42-phone')
     })
     finish()
-  } catch (e) { await shot(admin, 'fail-admin').catch(() => {}); await shot(std, 'fail-std').catch(() => {}); process.exitCode = 1 }
+  } catch (e) { await shot(admin, 'fail-admin').catch(() => {}); await shot(std, 'fail-std').catch(() => {}); console.log(await std.evaluate(() => location.href + '\n' + document.querySelector('main main')?.innerText.slice(0, 400)).catch(() => '')); process.exitCode = 1 }
   await browser.close()
 })()
